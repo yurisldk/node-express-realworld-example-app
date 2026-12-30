@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import path from 'path';
 import express from 'express';
 import cors from 'cors';
 import routes from './app/routes/routes';
@@ -48,7 +49,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(routes);
 
 // Serves images
-app.use(express.static(__dirname + '/assets'));
+app.use(express.static(path.join(__dirname, 'assets')));
 
 app.get('/', (req: express.Request, res: express.Response) => {
   res.json({ status: 'API is running on /api' });

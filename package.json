@@ -5,11 +5,11 @@
   "private": true,
   "scripts": {
     "dev": "tsx watch src/main.ts",
-    "build": "rm -rf dist/api && tsc -p tsconfig.build.json && node -e \"const fs=require('fs');if(fs.existsSync('src/assets'))fs.cpSync('src/assets','dist/api/assets',{recursive:true})\"",
+    "build": "node -e \"require('fs').rmSync('dist/api',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node -e \"const fs=require('fs');if(fs.existsSync('src/assets'))fs.cpSync('src/assets','dist/api/assets',{recursive:true})\"",
     "test": "jest",
     "test:e2e": "jest --config e2e/jest.config.js",
     "lint": "eslint . --max-warnings 0",
-    "validate": "./scripts/validate.sh",
+    "validate": "prisma generate && tsc --noEmit && tsc --noEmit -p tsconfig.build.json && tsc --noEmit -p e2e/tsconfig.json && yarn lint && jest && yarn build",
     "db:migrate": "prisma migrate deploy",
     "postinstall": "node -e \"const fs=require('fs');if(fs.existsSync('.env.example')&&!fs.existsSync('.env'))fs.copyFileSync('.env.example','.env')\" && prisma generate"
   },

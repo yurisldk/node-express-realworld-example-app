@@ -26,7 +26,7 @@
 
 ## Verification
 
-- Run project validation: `yarn validate` or `./scripts/validate.sh` (Prisma client generation, `tsc --noEmit`, ESLint, unit tests, build).
+- Run project validation: `yarn validate` (Prisma client generation, `tsc --noEmit`, ESLint, unit tests, build).
 - Key commands:
   - Generate Prisma client: `yarn prisma generate`
   - Apply migrations: `yarn db:migrate`
