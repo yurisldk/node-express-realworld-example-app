@@ -6,6 +6,9 @@
     "dev": "yarn nx serve",
     "build": "nx build",
     "test": "nx test",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "lint": "nx lint",
+    "validate": "./scripts/validate.sh",
     "migrate": "npx prisma migrate deploy",
     "db:seed": "dotenv -e .env -- sh -c 'curl -X POST \"localhost:$PORT/api/test-utils/seed-db\" -H \"Authorization: Bearer $TEST_UTILS_TOKEN\"'"
   },

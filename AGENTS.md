@@ -25,11 +25,11 @@
 
 ## Verification
 
-- Run project validation: `./scripts/validate.sh` (Prisma client check, `tsc --noEmit`, unit tests, build).
+- Run project validation: `yarn validate` or `./scripts/validate.sh` (Prisma client check, `tsc --noEmit`, unit tests, build).
 - Key commands:
   - Generate Prisma client: `npx prisma generate`
-  - Typecheck: `./node_modules/.bin/tsc --noEmit -p tsconfig.app.json`
+  - Typecheck: `yarn typecheck`
   - Unit tests: `NX_DAEMON=false yarn test`
   - Build: `NX_DAEMON=false yarn build`
-  - Lint: `NX_DAEMON=false ./node_modules/.bin/nx lint` (pre-existing errors exist in untouched template files; do not introduce new lint errors in changed files).
+  - Lint: `NX_DAEMON=false yarn lint` (pre-existing errors exist in untouched template files; do not introduce new lint errors in changed files).
 - Report only commands actually run and observed results.
