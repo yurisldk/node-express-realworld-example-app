@@ -1,11 +1,10 @@
-import { User } from '../auth/user.model';
 import { Profile } from './profile.model';
 
 type ProfileInput = {
   username: string;
   bio: string | null;
   image: string | null;
-  followedBy: Array<Partial<User>>;
+  followedBy: Array<{ id?: number; username?: string }>;
 };
 
 const profileMapper = (
