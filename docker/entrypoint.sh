@@ -9,17 +9,13 @@ else
   DB_PORT="${DB_PORT:-5432}"
 fi
 
-echo "⏳ Waiting for database at $DB_HOST:$DB_PORT..."
+echo "Waiting for database at $DB_HOST:$DB_PORT..."
 until nc -z "$DB_HOST" "$DB_PORT"; do
-  echo "⏳ Waiting for database at $DB_HOST:$DB_PORT..."
   sleep 1
 done
 
-echo "🚀 Running migrations..."
-npx prisma migrate deploy
+echo "Running migrations..."
+./node_modules/.bin/prisma migrate deploy
 
-echo "🌱 Generating Prisma client..."
-npx prisma generate
-
-echo "▶️ Starting application..."
-exec node api
+echo "Starting application..."
+exec node api/main.js

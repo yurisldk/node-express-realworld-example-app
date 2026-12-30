@@ -1,11 +1,16 @@
+export type ErrorResponseBody = {
+  errors: Record<string, string[]>;
+};
+
 class HttpException extends Error {
-  errorCode: number;
-  constructor(
-    errorCode: number,
-    public readonly message: string | any,
-  ) {
-    super(message);
+  readonly errorCode: number;
+  readonly payload: ErrorResponseBody;
+
+  constructor(errorCode: number, payload: ErrorResponseBody) {
+    super(JSON.stringify(payload));
+    this.name = 'HttpException';
     this.errorCode = errorCode;
+    this.payload = payload;
   }
 }
 

@@ -1,32 +1,36 @@
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
+ENV CHECKPOINT_DISABLE=1
 
 COPY package.json yarn.lock ./
-RUN yarn install --frozen-lockfile
+RUN yarn install --frozen-lockfile --ignore-scripts
 
-COPY tsconfig.app.json tsconfig.json tsconfig.spec.json nx.json project.json ./
+COPY prisma.config.ts tsconfig.json tsconfig.build.json ./
 COPY src ./src
-RUN yarn build api
+RUN ./node_modules/.bin/prisma generate && yarn build
 
-FROM node:20-alpine
+FROM node:22-alpine
 WORKDIR /app
+ENV CHECKPOINT_DISABLE=1
 
 RUN apk add --no-cache openssl && \
     addgroup --system api && \
     adduser --system -G api api
 
 COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json /app/yarn.lock ./
+COPY --from=builder /app/package.json /app/yarn.lock /app/prisma.config.ts ./
 COPY --from=builder /app/dist/api ./api
 COPY --from=builder /app/src/prisma ./src/prisma
 
 RUN chown -R api:api /app
 
-COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
 USER api
+
+EXPOSE 30400
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 

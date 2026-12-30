@@ -1,89 +1,88 @@
-# RealWorld Backend — Node/Express/Prisma
+# RealWorld Backend
 
-![Node/Express/Prisma Example App](project-logo.png)
+[RealWorld](https://github.com/gothinkster/realworld) Conduit API built with Node.js 22, Express 5, TypeScript, Prisma 7, and PostgreSQL. Serves as the backend for [realworld-react-fsd](https://github.com/yurisldk/realworld-react-fsd).
 
-## Description
+## Quick Start
 
-A full-featured backend implementation of the RealWorld API specification using Node.js (Express), Prisma ORM, and PostgreSQL. Supports CRUD, authentication, tests, migrations, and Docker deployment. Serves as the backend for [realworld-react-fsd](https://github.com/yurisldk/realworld-react-fsd).
-
-## Technologies
-
-- Node.js, Express
-- TypeScript
-- Prisma ORM
-- PostgreSQL
-- Nx (monorepo)
-- Jest (unit/e2e tests)
-- Docker, Docker Compose
-- Makefile
-
-## Directory Structure
-
-- `src/app/routes/` — main routes (article, auth, profile, tag)
-- `src/prisma/` — Prisma schema, migrations, client
-- `src/tests/` — unit tests for services
-- `e2e/` — e2e tests (Jest)
-- `assets/` — static files
-
-## Quick Start (Local)
-
-Install dependencies:
+Requires Docker with Docker Compose.
 
 ```bash
-yarn install
+docker compose up -d   # PostgreSQL (:30432) + API on http://localhost:30400/api
 ```
 
-Run locally:
+On first start, Prisma migrations run and an empty database is seeded with demo data automatically (`AUTO_SEED=true`).
+
+<details>
+<summary>Local Node dev, frontend pairing, demo accounts, and cleanup</summary>
+
+**Run API on host with PostgreSQL in Docker** (requires Node.js 22+ and Yarn):
 
 ```bash
-yarn migrate
+docker compose up -d db
+yarn install           # creates .env from .env.example and generates Prisma client
+yarn db:migrate
 yarn dev
 ```
 
-Seed demo data after the API is already running:
+**Start the frontend (`http://localhost:30401`):**
 
 ```bash
-yarn db:seed
+docker run --rm -p 30401:80 ghcr.io/yurisldk/realworld:latest
 ```
 
-- API: `http://localhost:30400/api`
+Or run `yarn install && yarn dev` in [realworld-react-fsd](https://github.com/yurisldk/realworld-react-fsd).
 
-## Docker Compose
+**Demo accounts** (password for all: `demo1234`):
+`demo@example.com`, `alice@example.com`, `bob@example.com`.
 
-Start locally with Docker:
+**Useful options:**
 
-```bash
-docker compose --env-file .env.compose up -d --build
+- Rebuild container after local changes: `docker compose up -d --build`
+- Simulate network latency: set `MIN_REQUEST_DELAY_MS` / `MAX_REQUEST_DELAY_MS` in `.env`
+- Stop containers: `docker compose down` (add `-v` to wipe and re-seed DB)
+- macOS with Colima: `colima start --cpu 2 --memory 2` before starting, `colima stop` when done
+
+</details>
+
+## Structure
+
+```mermaid
+flowchart LR
+  client["Client / Frontend"] --> express["Express 5 (routes, error handler)"]
+  express --> prisma["Prisma 7 (@prisma/adapter-pg)"]
+  prisma --> pg["PostgreSQL 15"]
 ```
 
-- API: http://localhost:30400
-- PgAdmin: http://localhost:30433
-- PostgreSQL: localhost:30432
+- `src/main.ts` — Express setup, CORS, optional delay middleware, static `/assets`, global error handler
+- `src/app/routes/` — domain routers (`article`, `auth`, `profile`, `tag`) and non-production `test` helpers
+- `src/app/middleware/` — unified JSON error handler (`{ errors: Record<string, string[]> }`)
+- `src/prisma/` — Prisma schema, SQL migrations, demo seed (`seed.ts`), and client factory
+- `src/tests/` & `e2e/` — Jest unit tests (mocked Prisma) and API E2E tests (live API + Postgres)
+- `docker/` — container entrypoint (`entrypoint.sh`)
 
-Local backend and Docker backend use the same API URL: `http://localhost:30400/api`.
+## Commands
 
-Stop:
+| Command           | What it does                                                             |
+| ----------------- | ------------------------------------------------------------------------ |
+| `yarn dev`        | Start dev server in watch mode (`tsx watch`)                             |
+| `yarn build`      | Compile production build to `dist/api`                                   |
+| `yarn test`       | Run Jest unit tests (no database required)                               |
+| `yarn test:e2e`   | Run API E2E tests (requires running API + Postgres on `:30400`)          |
+| `yarn lint`       | Run ESLint across the repository (`--fix` to auto-fix)                   |
+| `yarn validate`   | Run Prisma generate, TypeScript (`src`/build/`e2e`), ESLint, Jest, build |
+| `yarn db:migrate` | Apply Prisma migrations (`prisma migrate deploy`)                        |
 
-```bash
-docker compose --env-file .env.compose down
-```
+Other tools via Yarn: `yarn prisma generate` (regenerate Prisma client), `yarn prisma db seed` (seed empty DB with demo data), `yarn prettier --write .` (format files).
 
-Seed demo data against the configured database:
+## Docker
 
-```bash
-yarn db:seed
-```
-
-## Deployment
-
-Build image:
+Build locally or pull the multi-arch (`linux/amd64`, `linux/arm64`) release image from GitHub Container Registry:
 
 ```bash
 docker build -t realworld-api .
+docker pull ghcr.io/yurisldk/realworld-api:latest
 ```
 
-## Links & Contacts
+## Contributing
 
-- [RealWorld API Spec](https://github.com/gothinkster/realworld/tree/main/api)
-- [Frontend](https://github.com/yurisldk/realworld-react-fsd)
-- [Issue tracker](https://github.com/yurisldk/node-express-realworld-example-app/issues)
+Pull requests are welcome, including AI-assisted ones. See [CONTRIBUTING.md](CONTRIBUTING.md) for workflow details and [AGENTS.md](AGENTS.md) for repository conventions.

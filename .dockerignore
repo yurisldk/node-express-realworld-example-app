@@ -1,0 +1,8 @@
+.git
+.github
+.vscode
+coverage
+dist
+node_modules
+.env
+.DS_Store

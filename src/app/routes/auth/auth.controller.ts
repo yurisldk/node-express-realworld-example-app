@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response, Router } from 'express';
-import auth from './auth';
+import auth, { getAuthUserId } from './auth';
 import { createUser, getCurrentUser, login, updateUser } from './auth.service';
 
 const router = Router();
@@ -13,10 +13,7 @@ const router = Router();
  */
 router.post('/users', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const user = await createUser({
-      ...req.body.user,
-      ...(process.env.NODE_ENV === 'development' ? {} : { demo: false })
-    });
+    const user = await createUser(req.body?.user);
     res.status(201).json({ user });
   } catch (error) {
     next(error);
@@ -32,7 +29,7 @@ router.post('/users', async (req: Request, res: Response, next: NextFunction) =>
  */
 router.post('/users/login', async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const user = await login(req.body.user);
+    const user = await login(req.body?.user);
     res.json({ user });
   } catch (error) {
     next(error);
@@ -47,7 +44,7 @@ router.post('/users/login', async (req: Request, res: Response, next: NextFuncti
  */
 router.get('/user', auth.required, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const user = await getCurrentUser(req.auth?.user?.id);
+    const user = await getCurrentUser(getAuthUserId(req));
     res.json({ user });
   } catch (error) {
     next(error);
@@ -63,7 +60,7 @@ router.get('/user', auth.required, async (req: Request, res: Response, next: Nex
  */
 router.put('/user', auth.required, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const user = await updateUser(req.body.user, req.auth?.user?.id);
+    const user = await updateUser(req.body?.user, getAuthUserId(req));
     res.json({ user });
   } catch (error) {
     next(error);

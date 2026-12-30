@@ -2,43 +2,37 @@ services:
   db:
     image: postgres:15-alpine
     environment:
-      POSTGRES_USER: ${DB_USERNAME}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USERNAME:-myuser}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-mypassword}
+      POSTGRES_DB: ${DB_NAME:-mydb}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - '${DB_PORT_EXTERNAL}:${DB_PORT_INTERNAL}'
-
-  pgadmin:
-    image: dpage/pgadmin4:6.21
-    environment:
-      PGADMIN_DEFAULT_EMAIL: ${PG_ADMIN_EMAIL}
-      PGADMIN_DEFAULT_PASSWORD: ${PG_ADMIN_PASSWORD}
-    volumes:
-      - pgadmin_data:/var/lib/pgadmin
-    ports:
-      - '${PG_ADMIN_PORT_EXTERNAL}:${PG_ADMIN_PORT_INTERNAL}'
-    depends_on:
-      - db
+      - '${DB_PORT_EXTERNAL:-30432}:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${DB_USERNAME:-myuser} -d ${DB_NAME:-mydb}']
+      interval: 2s
+      timeout: 3s
+      retries: 20
 
   api:
     build:
       context: .
     image: realworld-api:local
     environment:
-      DATABASE_URL: postgresql://${DB_USERNAME}:${DB_PASSWORD}@db:${DB_PORT_INTERNAL}/${DB_NAME}
-      JWT_SECRET: ${JWT_SECRET}
-      NODE_ENV: ${NODE_ENV}
-      PORT: ${PORT}
-      TEST_UTILS_TOKEN: ${TEST_UTILS_TOKEN}
-      MIN_REQUEST_DELAY_MS: ${MIN_REQUEST_DELAY_MS}
-      MAX_REQUEST_DELAY_MS: ${MAX_REQUEST_DELAY_MS}
+      DATABASE_URL: postgresql://${DB_USERNAME:-myuser}:${DB_PASSWORD:-mypassword}@db:5432/${DB_NAME:-mydb}
+      JWT_SECRET: ${JWT_SECRET:-theSecretForCreatingTheJWT}
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: ${PORT:-30400}
+      AUTO_SEED: ${AUTO_SEED:-true}
+      TEST_UTILS_TOKEN: ${TEST_UTILS_TOKEN:-foo.bar.baz}
+      MIN_REQUEST_DELAY_MS: ${MIN_REQUEST_DELAY_MS:-0}
+      MAX_REQUEST_DELAY_MS: ${MAX_REQUEST_DELAY_MS:-0}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     ports:
-      - '${API_PORT_EXTERNAL}:${PORT}'
+      - '${PORT:-30400}:${PORT:-30400}'
 
 volumes:
   postgres_data:
-  pgadmin_data:

@@ -4,14 +4,67 @@ import { RegisterInput } from './register-input.model';
 import { UpdateUserInput } from './update-user-input.model';
 import prisma from '../../../prisma/prisma-client';
 import HttpException from '../../models/http-exception.model';
+import { isPrismaError, isRecord } from '../../utils/prisma-error';
 import { RegisteredUser } from './registered-user.model';
 import generateToken from './token.utils';
-import { User } from './user.model';
 
 type CheckUserUniquenessParams = {
   email?: string;
   username?: string;
   excludeUserId?: number;
+};
+
+const readRequiredTrimmedString = (value: unknown, field: string): string => {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new HttpException(422, { errors: { [field]: ["can't be blank"] } });
+  }
+
+  return value.trim();
+};
+
+const readOptionalNullableString = (
+  value: unknown,
+  field: string
+): string | null | undefined => {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  if (value === null) {
+    return null;
+  }
+
+  if (typeof value === 'string') {
+    return value;
+  }
+
+  throw new HttpException(422, { errors: { [field]: ['must be a string'] } });
+};
+
+const mapUserUniqueError = (error: unknown): never => {
+  if (isPrismaError(error, 'P2002')) {
+    const target = error.meta?.target;
+    const targets = Array.isArray(target)
+      ? target.map(String)
+      : typeof target === 'string'
+        ? [target]
+        : [];
+    const errors: Record<string, string[]> = {};
+
+    if (targets.some((field) => field.includes('email'))) {
+      errors.email = ['has already been taken'];
+    }
+    if (targets.some((field) => field.includes('username'))) {
+      errors.username = ['has already been taken'];
+    }
+    if (Object.keys(errors).length === 0) {
+      errors.body = ['has already been taken'];
+    }
+
+    throw new HttpException(422, { errors });
+  }
+
+  throw error;
 };
 
 const checkUserUniqueness = async ({
@@ -51,63 +104,58 @@ const checkUserUniqueness = async ({
 export const createUser = async (
   input: RegisterInput
 ): Promise<RegisteredUser> => {
-  const email = input.email?.trim();
-  const username = input.username?.trim();
-  const password = input.password?.trim();
-  const image = `https://api.dicebear.com/7.x/bottts/svg?seed=${username}`;
-  const { bio, demo = false } = input;
-
-  if (!email) {
-    throw new HttpException(422, { errors: { email: ["can't be blank"] } });
+  if (!isRecord(input)) {
+    throw new HttpException(422, { errors: { user: ["can't be blank"] } });
   }
 
-  if (!username) {
-    throw new HttpException(422, { errors: { username: ["can't be blank"] } });
-  }
-
-  if (!password) {
-    throw new HttpException(422, { errors: { password: ["can't be blank"] } });
-  }
+  const email = readRequiredTrimmedString(input.email, 'email');
+  const username = readRequiredTrimmedString(input.username, 'username');
+  const password = readRequiredTrimmedString(input.password, 'password');
+  const bio = readOptionalNullableString(input.bio, 'bio');
+  const explicitImage = readOptionalNullableString(input.image, 'image');
+  const image =
+    explicitImage !== undefined
+      ? explicitImage
+      : `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(username)}`;
 
   await checkUserUniqueness({ email, username });
 
   const hashedPassword = await bcrypt.hash(password, 10);
 
-  const user = await prisma.user.create({
-    data: {
-      username,
-      email,
-      password: hashedPassword,
-      ...(image ? { image } : {}),
-      ...(bio ? { bio } : {}),
-      ...(demo ? { demo } : {}),
-    },
-    select: {
-      id: true,
-      email: true,
-      username: true,
-      bio: true,
-      image: true,
-    },
-  });
+  try {
+    const user = await prisma.user.create({
+      data: {
+        username,
+        email,
+        password: hashedPassword,
+        image,
+        ...(bio !== undefined ? { bio } : {}),
+      },
+      select: {
+        id: true,
+        email: true,
+        username: true,
+        bio: true,
+        image: true,
+      },
+    });
 
-  return {
-    ...user,
-    token: generateToken(user.id),
-  };
+    return {
+      ...user,
+      token: generateToken(user.id),
+    };
+  } catch (error) {
+    throw mapUserUniqueError(error);
+  }
 };
 
 export const login = async (userPayload: LoginInput) => {
-  const email = userPayload.email?.trim();
-  const password = userPayload.password?.trim();
-
-  if (!email) {
-    throw new HttpException(422, { errors: { email: ["can't be blank"] } });
+  if (!isRecord(userPayload)) {
+    throw new HttpException(422, { errors: { user: ["can't be blank"] } });
   }
 
-  if (!password) {
-    throw new HttpException(422, { errors: { password: ["can't be blank"] } });
-  }
+  const email = readRequiredTrimmedString(userPayload.email, 'email');
+  const password = readRequiredTrimmedString(userPayload.password, 'password');
 
   const user = await prisma.user.findUnique({
     where: {
@@ -145,7 +193,7 @@ export const login = async (userPayload: LoginInput) => {
 };
 
 export const getCurrentUser = async (id: number) => {
-  const user = (await prisma.user.findUnique({
+  const user = await prisma.user.findUnique({
     where: {
       id,
     },
@@ -156,7 +204,13 @@ export const getCurrentUser = async (id: number) => {
       bio: true,
       image: true,
     },
-  })) as User;
+  });
+
+  if (!user) {
+    throw new HttpException(401, {
+      errors: { body: ['missing authorization credentials'] },
+    });
+  }
 
   return {
     ...user,
@@ -165,12 +219,26 @@ export const getCurrentUser = async (id: number) => {
 };
 
 export const updateUser = async (userPayload: UpdateUserInput, id: number) => {
-  const { email, username, password, image, bio } = userPayload;
-  let hashedPassword;
-
-  if (password) {
-    hashedPassword = await bcrypt.hash(password, 10);
+  if (!isRecord(userPayload)) {
+    throw new HttpException(422, { errors: { user: ["can't be blank"] } });
   }
+
+  const email =
+    userPayload.email !== undefined
+      ? readRequiredTrimmedString(userPayload.email, 'email')
+      : undefined;
+  const username =
+    userPayload.username !== undefined
+      ? readRequiredTrimmedString(userPayload.username, 'username')
+      : undefined;
+  const password =
+    userPayload.password !== undefined
+      ? readRequiredTrimmedString(userPayload.password, 'password')
+      : undefined;
+  const image = readOptionalNullableString(userPayload.image, 'image');
+  const bio = readOptionalNullableString(userPayload.bio, 'bio');
+
+  const hashedPassword = password ? await bcrypt.hash(password, 10) : undefined;
 
   await checkUserUniqueness({
     ...(email ? { email } : {}),
@@ -178,28 +246,37 @@ export const updateUser = async (userPayload: UpdateUserInput, id: number) => {
     excludeUserId: id,
   });
 
-  const user = await prisma.user.update({
-    where: {
-      id: id,
-    },
-    data: {
-      ...(email ? { email } : {}),
-      ...(username ? { username } : {}),
-      ...(password ? { password: hashedPassword } : {}),
-      ...(image ? { image } : {}),
-      ...(bio ? { bio } : {}),
-    },
-    select: {
-      id: true,
-      email: true,
-      username: true,
-      bio: true,
-      image: true,
-    },
-  });
+  try {
+    const user = await prisma.user.update({
+      where: {
+        id: id,
+      },
+      data: {
+        ...(email !== undefined ? { email } : {}),
+        ...(username !== undefined ? { username } : {}),
+        ...(hashedPassword !== undefined ? { password: hashedPassword } : {}),
+        ...(image !== undefined ? { image } : {}),
+        ...(bio !== undefined ? { bio } : {}),
+      },
+      select: {
+        id: true,
+        email: true,
+        username: true,
+        bio: true,
+        image: true,
+      },
+    });
 
-  return {
-    ...user,
-    token: generateToken(user.id),
-  };
+    return {
+      ...user,
+      token: generateToken(user.id),
+    };
+  } catch (error) {
+    if (isPrismaError(error, 'P2025')) {
+      throw new HttpException(401, {
+        errors: { body: ['missing authorization credentials'] },
+      });
+    }
+    throw mapUserUniqueError(error);
+  }
 };
