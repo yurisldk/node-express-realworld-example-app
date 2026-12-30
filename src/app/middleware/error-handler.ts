@@ -1,6 +1,16 @@
 import type { NextFunction, Request, Response } from 'express';
 import HttpException from '../models/http-exception.model';
 
+type BodyParserSyntaxError = SyntaxError & {
+  status?: number;
+  type?: string;
+};
+
+const isJsonSyntaxError = (err: unknown): err is BodyParserSyntaxError =>
+  err instanceof SyntaxError &&
+  ((err as BodyParserSyntaxError).status === 400 ||
+    (err as BodyParserSyntaxError).type === 'entity.parse.failed');
+
 export const errorHandler = (
   err: Error | HttpException,
   _req: Request,
@@ -9,6 +19,15 @@ export const errorHandler = (
 ) => {
   if (res.headersSent) {
     next(err);
+    return;
+  }
+
+  if (isJsonSyntaxError(err)) {
+    res.status(400).json({
+      errors: {
+        body: ['Invalid JSON payload'],
+      },
+    });
     return;
   }
 

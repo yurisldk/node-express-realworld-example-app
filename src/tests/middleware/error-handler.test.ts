@@ -20,6 +20,25 @@ describe('errorHandler', () => {
     jest.restoreAllMocks();
   });
 
+  test('returns 400 with structured payload for malformed JSON SyntaxError', () => {
+    const err = Object.assign(new SyntaxError('Unexpected token }'), {
+      status: 400,
+      type: 'entity.parse.failed',
+    });
+    const consoleErrorSpy = jest
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const { res, status, json } = createMockResponse();
+
+    errorHandler(err, req, res, next);
+
+    expect(consoleErrorSpy).not.toHaveBeenCalled();
+    expect(status).toHaveBeenCalledWith(400);
+    expect(json).toHaveBeenCalledWith({
+      errors: { body: ['Invalid JSON payload'] },
+    });
+  });
+
   test('returns 401 with structured errors payload for UnauthorizedError', () => {
     const err = new Error('No authorization token was found');
     err.name = 'UnauthorizedError';

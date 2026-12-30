@@ -75,5 +75,20 @@ describe('ProfileUtils', () => {
       // Then
       expect(profileMapper(user, id)).toEqual(expected);
     });
+    test('should return following=false for unauthenticated guest viewer', () => {
+      const user = {
+        username: 'RealWorld',
+        bio: 'My happy life',
+        image: null,
+        followedBy: [{ id: 123 }],
+      };
+
+      expect(profileMapper(user, undefined)).toEqual({
+        username: 'RealWorld',
+        bio: 'My happy life',
+        image: null,
+        following: false,
+      });
+    });
   });
 });

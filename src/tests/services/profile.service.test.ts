@@ -1,47 +1,37 @@
 import prismaMock from '../prisma-mock';
-import { followUser, getProfile, unfollowUser } from '../../app/routes/profile/profile.service';
+import {
+  followUser,
+  getProfile,
+  unfollowUser,
+} from '../../app/routes/profile/profile.service';
 
 const prismaUserMock = prismaMock.user as unknown as {
-  findUnique: { mockResolvedValue: (value: unknown) => void };
-  update: { mockResolvedValue: (value: unknown) => void };
+  findUnique: jest.Mock;
+  update: jest.Mock;
 };
 
 describe('ProfileService', () => {
   describe('getProfile', () => {
-    test('should return a following property', async () => {
-      // Given
-      const username = 'RealWorld';
-      const id = 123;
-
-      const mockedResponse = {
-        id: 123,
+    test('returns profile with following flag for authenticated viewer', async () => {
+      prismaUserMock.findUnique.mockResolvedValue({
         username: 'RealWorld',
-        email: 'realworld@me',
-        password: '1234',
-        bio: null,
+        bio: 'bio',
         image: null,
-        token: '',
-        demo: false,
-        followedBy: [],
-      };
+        followedBy: [{ id: 123 }],
+      });
 
-      // When
-      prismaUserMock.findUnique.mockResolvedValue(mockedResponse);
-
-      // Then
-      await expect(getProfile(username, id)).resolves.toHaveProperty('following');
+      await expect(getProfile('RealWorld', 123)).resolves.toEqual({
+        username: 'RealWorld',
+        bio: 'bio',
+        image: null,
+        following: true,
+      });
     });
 
-    test('should throw an error if no user is found', async () => {
-      // Given
-      const username = 'RealWorld';
-      const id = 123;
-
-      // When
+    test('throws 404 when profile is not found', async () => {
       prismaUserMock.findUnique.mockResolvedValue(null);
 
-      // Then
-      await expect(getProfile(username, id)).rejects.toMatchObject({
+      await expect(getProfile('MissingUser', 123)).rejects.toMatchObject({
         errorCode: 404,
         payload: { errors: { profile: ['not found'] } },
       });
@@ -49,104 +39,88 @@ describe('ProfileService', () => {
   });
 
   describe('followUser', () => {
-    test('shoud return a following property', async () => {
-      // Given
-      const usernamePayload = 'AnotherUser';
-      const id = 123;
-
-      const mockedAuthUser = {
-        id: 123,
-        username: 'RealWorld',
-        email: 'realworld@me',
-        password: '1234',
-        bio: null,
-        image: null,
-        token: '',
-        demo: false,
-        followedBy: [],
-      };
-
-      const mockedResponse = {
-        id: 123,
+    test('returns profile with following=true', async () => {
+      prismaUserMock.findUnique
+        .mockResolvedValueOnce({ id: 456 })
+        .mockResolvedValueOnce({ id: 123 });
+      prismaUserMock.update.mockResolvedValue({
         username: 'AnotherUser',
-        email: 'another@me',
-        password: '1234',
         bio: null,
         image: null,
-        token: '',
-        demo: false,
-        followedBy: [],
-      };
+        followedBy: [{ id: 123 }],
+      });
 
-      // When
-      prismaUserMock.findUnique.mockResolvedValue(mockedAuthUser);
-      prismaUserMock.update.mockResolvedValue(mockedResponse);
-
-      // Then
-      await expect(followUser(usernamePayload, id)).resolves.toHaveProperty('following');
+      await expect(followUser('AnotherUser', 123)).resolves.toEqual({
+        username: 'AnotherUser',
+        bio: null,
+        image: null,
+        following: true,
+      });
     });
 
-    test('shoud throw an error if no user is found', async () => {
-      // Given
-      const usernamePayload = 'AnotherUser';
-      const id = 123;
+    test('throws 404 when target user is not found', async () => {
+      prismaUserMock.findUnique.mockResolvedValueOnce(null);
 
-      // When
-      prismaUserMock.findUnique.mockResolvedValue(null);
+      await expect(followUser('MissingUser', 123)).rejects.toMatchObject({
+        errorCode: 404,
+        payload: { errors: { profile: ['not found'] } },
+      });
+      expect(prismaUserMock.update).not.toHaveBeenCalled();
+    });
 
-      // Then
-      await expect(followUser(usernamePayload, id)).rejects.toThrowError();
+    test('throws 401 when acting user no longer exists', async () => {
+      prismaUserMock.findUnique
+        .mockResolvedValueOnce({ id: 456 })
+        .mockResolvedValueOnce(null);
+
+      await expect(followUser('AnotherUser', 999)).rejects.toMatchObject({
+        errorCode: 401,
+        payload: { errors: { body: ['missing authorization credentials'] } },
+      });
+      expect(prismaUserMock.update).not.toHaveBeenCalled();
     });
   });
 
   describe('unfollowUser', () => {
-    test('shoud return a following property', async () => {
-      // Given
-      const usernamePayload = 'AnotherUser';
-      const id = 123;
-
-      const mockedAuthUser = {
-        id: 123,
-        username: 'RealWorld',
-        email: 'realworld@me',
-        password: '1234',
-        bio: null,
-        image: null,
-        token: '',
-        demo: false,
-        followedBy: [],
-      };
-
-      const mockedResponse = {
-        id: 123,
+    test('returns profile with following=false', async () => {
+      prismaUserMock.findUnique
+        .mockResolvedValueOnce({ id: 456 })
+        .mockResolvedValueOnce({ id: 123 });
+      prismaUserMock.update.mockResolvedValue({
         username: 'AnotherUser',
-        email: 'another@me',
-        password: '1234',
         bio: null,
         image: null,
-        token: '',
-        demo: false,
         followedBy: [],
-      };
+      });
 
-      // When
-      prismaUserMock.findUnique.mockResolvedValue(mockedAuthUser);
-      prismaUserMock.update.mockResolvedValue(mockedResponse);
-
-      // Then
-      await expect(unfollowUser(usernamePayload, id)).resolves.toHaveProperty('following');
+      await expect(unfollowUser('AnotherUser', 123)).resolves.toEqual({
+        username: 'AnotherUser',
+        bio: null,
+        image: null,
+        following: false,
+      });
     });
 
-    test('shoud throw an error if no user is found', async () => {
-      // Given
-      const usernamePayload = 'AnotherUser';
-      const id = 123;
+    test('throws 404 when target user is not found', async () => {
+      prismaUserMock.findUnique.mockResolvedValueOnce(null);
 
-      // When
-      prismaUserMock.findUnique.mockResolvedValue(null);
+      await expect(unfollowUser('MissingUser', 123)).rejects.toMatchObject({
+        errorCode: 404,
+        payload: { errors: { profile: ['not found'] } },
+      });
+      expect(prismaUserMock.update).not.toHaveBeenCalled();
+    });
 
-      // Then
-      await expect(unfollowUser(usernamePayload, id)).rejects.toThrowError();
+    test('throws 401 when acting user no longer exists', async () => {
+      prismaUserMock.findUnique
+        .mockResolvedValueOnce({ id: 456 })
+        .mockResolvedValueOnce(null);
+
+      await expect(unfollowUser('AnotherUser', 999)).rejects.toMatchObject({
+        errorCode: 401,
+        payload: { errors: { body: ['missing authorization credentials'] } },
+      });
+      expect(prismaUserMock.update).not.toHaveBeenCalled();
     });
   });
 });

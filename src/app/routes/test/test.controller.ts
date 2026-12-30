@@ -3,7 +3,7 @@ import { resetDatabase, seedDatabase } from './test.service';
 
 const router = Router();
 
-router.post('/test-utils/reset-db', async (_req, res) => {
+router.post('/reset-db', async (_req, res) => {
   try {
     await resetDatabase();
     res.status(200).json({ ok: true });
@@ -12,7 +12,7 @@ router.post('/test-utils/reset-db', async (_req, res) => {
   }
 });
 
-router.post('/test-utils/seed-db', async (_req, res) => {
+router.post('/seed-db', async (_req, res) => {
   try {
     await seedDatabase();
     res.status(200).json({ ok: true });

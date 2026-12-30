@@ -4,16 +4,19 @@ import cors from 'cors';
 import routes from './app/routes/routes';
 import { errorHandler } from './app/middleware/error-handler';
 import { seedDatabaseIfEmpty } from './app/routes/test/test.service';
+import { getJwtSecret } from './app/routes/auth/token.utils';
 
-const app = express();
+export const app = express();
 
 /**
  * App Configuration
  */
 
 app.use((req, res, next) => {
-  const minDelay = parseInt(process.env.MIN_REQUEST_DELAY_MS || '0', 10);
-  const maxDelay = parseInt(process.env.MAX_REQUEST_DELAY_MS || '0', 10);
+  const parsedMin = parseInt(process.env.MIN_REQUEST_DELAY_MS || '0', 10);
+  const parsedMax = parseInt(process.env.MAX_REQUEST_DELAY_MS || '0', 10);
+  const minDelay = Number.isFinite(parsedMin) && parsedMin > 0 ? parsedMin : 0;
+  const maxDelay = Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : 0;
 
   if (maxDelay <= 0) {
     next();
@@ -51,6 +54,10 @@ app.get('/', (req: express.Request, res: express.Response) => {
   res.json({ status: 'API is running on /api' });
 });
 
+app.use((_req: express.Request, res: express.Response) => {
+  res.status(404).json({ errors: { body: ['Not found'] } });
+});
+
 app.use(errorHandler);
 
 /**
@@ -60,13 +67,15 @@ app.use(errorHandler);
 const PORT = process.env.PORT || 30400;
 
 async function bootstrap() {
+  getJwtSecret();
+
   if (
     process.env.NODE_ENV !== 'production' &&
     process.env.AUTO_SEED === 'true'
   ) {
     const seeded = await seedDatabaseIfEmpty();
     if (seeded) {
-      console.info('seeded demo data into empty database');
+      console.info('seeded sample data into empty database');
     }
   }
 
@@ -75,7 +84,9 @@ async function bootstrap() {
   });
 }
 
-bootstrap().catch((error) => {
-  console.error('failed to start server', error);
-  process.exit(1);
-});
+if (require.main === module) {
+  bootstrap().catch((error) => {
+    console.error('failed to start server', error);
+    process.exit(1);
+  });
+}

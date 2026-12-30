@@ -18,10 +18,10 @@ export async function seedDatabase(): Promise<void> {
 
   const password = 'test-password';
 
-  const noimageuser = await createUser({ email: 'noimageuser@example.com', username: 'no_image_user', password, bio: 'No image user bio', image: '', demo: true });
-  const nobiouser = await createUser({ email: 'nobiouser@example.com', username: 'no_bio_user', password, bio: '', image: 'https://api.dicebear.com/7.x/bottts/svg?seed=no_bio_user', demo: true });
-  const maxuser = await createUser({ email: 'maxuser@example.com', username: 'max_user', password, bio: 'Max user bio', image: 'https://api.dicebear.com/7.x/bottts/svg?seed=max_user', demo: true });
-  await createUser({ email: 'minuser@example.com', username: 'min_user', password, bio: '', image: '', demo: true });
+  const noimageuser = await createUser({ email: 'noimageuser@example.com', username: 'no_image_user', password, bio: 'No image user bio', image: '' });
+  const nobiouser = await createUser({ email: 'nobiouser@example.com', username: 'no_bio_user', password, bio: '', image: 'https://api.dicebear.com/7.x/bottts/svg?seed=no_bio_user' });
+  const maxuser = await createUser({ email: 'maxuser@example.com', username: 'max_user', password, bio: 'Max user bio', image: 'https://api.dicebear.com/7.x/bottts/svg?seed=max_user' });
+  await createUser({ email: 'minuser@example.com', username: 'min_user', password, bio: '', image: '' });
 
   await followUser(noimageuser.username, nobiouser.id);
   await followUser(noimageuser.username, maxuser.id);

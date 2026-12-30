@@ -1,6 +1,7 @@
 FROM node:22-alpine AS builder
 
 WORKDIR /app
+ENV CHECKPOINT_DISABLE=1
 
 COPY package.json yarn.lock ./
 RUN yarn install --frozen-lockfile --ignore-scripts
@@ -11,6 +12,7 @@ RUN ./node_modules/.bin/prisma generate && yarn build
 
 FROM node:22-alpine
 WORKDIR /app
+ENV CHECKPOINT_DISABLE=1
 
 RUN apk add --no-cache openssl && \
     addgroup --system api && \

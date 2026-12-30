@@ -1,24 +1,51 @@
 import { expressjwt as jwt } from 'express-jwt';
-import * as express from 'express';
+import type { NextFunction, Request, Response } from 'express';
+import HttpException from '../../models/http-exception.model';
+import { getJwtSecret } from './token.utils';
 
-const getTokenFromHeaders = (req: express.Request): string | null => {
-  if (
-    (req.headers.authorization && req.headers.authorization.split(' ')[0] === 'Token') ||
-    (req.headers.authorization && req.headers.authorization.split(' ')[0] === 'Bearer')
-  ) {
-    return req.headers.authorization.split(' ')[1];
+export const getTokenFromHeaders = (req: Request): string | undefined => {
+  const header = req.headers.authorization;
+  if (!header) {
+    return undefined;
   }
-  return null;
+
+  const [scheme, token] = header.trim().split(/\s+/);
+  if ((scheme === 'Token' || scheme === 'Bearer') && token) {
+    return token;
+  }
+
+  return undefined;
+};
+
+const requireValidAuthUser = (
+  req: Request,
+  _res: Response,
+  next: NextFunction
+) => {
+  const userId = req.auth?.user?.id;
+  if (typeof userId !== 'number' || !Number.isInteger(userId) || userId <= 0) {
+    next(
+      new HttpException(401, {
+        errors: { body: ['missing authorization credentials'] },
+      })
+    );
+    return;
+  }
+
+  next();
 };
 
 const auth = {
-  required: jwt({
-    secret: process.env.JWT_SECRET || 'superSecret',
-    getToken: getTokenFromHeaders,
-    algorithms: ['HS256'],
-  }),
+  required: [
+    jwt({
+      secret: () => getJwtSecret(),
+      getToken: getTokenFromHeaders,
+      algorithms: ['HS256'],
+    }),
+    requireValidAuthUser,
+  ],
   optional: jwt({
-    secret: process.env.JWT_SECRET || 'superSecret',
+    secret: () => getJwtSecret(),
     credentialsRequired: false,
     getToken: getTokenFromHeaders,
     algorithms: ['HS256'],
