@@ -1,0 +1,10 @@
+.git
+.github
+.nx
+.vscode
+coverage
+dist
+node_modules
+tmp
+.env
+.DS_Store

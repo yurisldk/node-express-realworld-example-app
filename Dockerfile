@@ -3,11 +3,13 @@ FROM node:20-alpine AS builder
 WORKDIR /app
 
 COPY package.json yarn.lock ./
-RUN yarn install --frozen-lockfile
+RUN yarn install --frozen-lockfile --ignore-scripts
+
+RUN apk add --no-cache openssl
 
 COPY tsconfig.app.json tsconfig.json tsconfig.spec.json nx.json project.json ./
 COPY src ./src
-RUN yarn build api
+RUN ./node_modules/.bin/prisma generate && yarn build api
 
 FROM node:20-alpine
 WORKDIR /app
@@ -27,6 +29,8 @@ COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
 USER api
+
+EXPOSE 30400
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 

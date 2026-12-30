@@ -3,6 +3,7 @@ import cors from 'cors';
 import * as bodyParser from 'body-parser';
 import routes from './app/routes/routes';
 import HttpException from './app/models/http-exception.model';
+import { seedDatabaseIfEmpty } from './app/routes/test/test.service';
 
 const app = express();
 
@@ -11,11 +12,17 @@ const app = express();
  */
 
 app.use((req, res, next) => {
-  const minDelay = parseInt(process.env.MIN_REQUEST_DELAY_MS || '700', 10);
-  const maxDelay = parseInt(process.env.MAX_REQUEST_DELAY_MS || '3000', 10);
+  const minDelay = parseInt(process.env.MIN_REQUEST_DELAY_MS || '0', 10);
+  const maxDelay = parseInt(process.env.MAX_REQUEST_DELAY_MS || '0', 10);
+
+  if (maxDelay <= 0) {
+    next();
+    return;
+  }
 
   const delayTime =
-    Math.floor(Math.random() * (maxDelay - minDelay + 1)) + minDelay;
+    Math.floor(Math.random() * (Math.max(maxDelay, minDelay) - minDelay + 1)) +
+    minDelay;
 
   const timeout = setTimeout(() => {
     if (!req.destroyed && !res.headersSent) {
@@ -72,8 +79,25 @@ app.use(
  * Server activation
  */
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 30400;
 
-app.listen(PORT, () => {
-  console.info(`server up on port ${PORT}`);
+async function bootstrap() {
+  if (
+    process.env.NODE_ENV !== 'production' &&
+    process.env.AUTO_SEED === 'true'
+  ) {
+    const seeded = await seedDatabaseIfEmpty();
+    if (seeded) {
+      console.info('seeded demo data into empty database');
+    }
+  }
+
+  app.listen(PORT, () => {
+    console.info(`server up on port ${PORT}`);
+  });
+}
+
+bootstrap().catch((error) => {
+  console.error('failed to start server', error);
+  process.exit(1);
 });

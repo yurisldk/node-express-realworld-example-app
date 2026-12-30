@@ -12,10 +12,9 @@ A full-featured backend implementation of the RealWorld API specification using 
 - TypeScript
 - Prisma ORM
 - PostgreSQL
-- Nx (monorepo)
+- Nx
 - Jest (unit/e2e tests)
 - Docker, Docker Compose
-- Makefile
 
 ## Directory Structure
 
@@ -23,56 +22,71 @@ A full-featured backend implementation of the RealWorld API specification using 
 - `src/prisma/` — Prisma schema, migrations, client
 - `src/tests/` — unit tests for services
 - `e2e/` — e2e tests (Jest)
-- `assets/` — static files
+- `src/assets/` — static files
 
-## Quick Start (Local)
+## Quick Start (Docker — Recommended)
 
-Install dependencies:
+Requires Docker and Docker Compose (for macOS, either [Docker Desktop](https://www.docker.com/products/docker-desktop/) or the lightweight open-source [Colima](https://github.com/abiosoft/colima) runtime via Homebrew).
+
+```bash
+docker compose up -d
+```
+
+- API: `http://localhost:30400/api`
+- PostgreSQL: `localhost:30432`
+- On first start, migrations run automatically and an empty database is seeded with demo users, articles, tags, and comments (`AUTO_SEED=true`).
+
+Demo accounts (password for all: `test-password`):
+
+- `maxuser@example.com`
+- `noimageuser@example.com`
+- `nobiouser@example.com`
+- `minuser@example.com`
+
+Stop containers:
+
+```bash
+docker compose down
+```
+
+Reset and re-seed demo data (removes the database volume and starts fresh):
+
+```bash
+docker compose down -v && docker compose up -d
+```
+
+## Local Development (API on Host, PostgreSQL in Docker)
+
+1. Start PostgreSQL:
+
+```bash
+docker compose up -d db
+```
+
+2. Install dependencies (automatically creates `.env` from `.env.example` and generates Prisma client):
 
 ```bash
 yarn install
 ```
 
-Run locally:
+3. Apply database migrations and start the dev server:
 
 ```bash
 yarn migrate
 yarn dev
 ```
 
-Seed demo data after the API is already running:
-
-```bash
-yarn db:seed
-```
-
 - API: `http://localhost:30400/api`
+- Optional: re-seed demo data while the API is running with `yarn db:seed`.
+- Optional: set `MIN_REQUEST_DELAY_MS` and `MAX_REQUEST_DELAY_MS` in `.env` to simulate network latency (defaults to `0`).
 
-## Docker Compose
-
-Start locally with Docker:
-
-```bash
-docker compose --env-file .env.compose up -d --build
-```
-
-- API: http://localhost:30400
-- PgAdmin: http://localhost:30433
-- PostgreSQL: localhost:30432
-
-Local backend and Docker backend use the same API URL: `http://localhost:30400/api`.
-
-Stop:
+## Verification
 
 ```bash
-docker compose --env-file .env.compose down
+yarn validate
 ```
 
-Seed demo data against the configured database:
-
-```bash
-yarn db:seed
-```
+Runs Prisma client generation, TypeScript typecheck, unit tests, and production build.
 
 ## Deployment
 

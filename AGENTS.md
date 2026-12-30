@@ -3,7 +3,7 @@
 ## Repository
 
 - Public open-source implementation of the RealWorld Conduit API (`Node.js`, `Express 4`, `TypeScript`, `Prisma 4`, `PostgreSQL`, `Nx 17`). Serves as the backend for `realworld-react-fsd`.
-- Local `.env` and `.env.compose` hold demo defaults (`PORT=30400`, PostgreSQL on `30432`); never commit real credentials or personal data.
+- `.env.example` holds local demo defaults (`PORT=30400`, PostgreSQL on `30432`, `AUTO_SEED=true`); `.env` is git-ignored and created automatically on `yarn install`. Never commit real credentials or personal data.
 - Commit only on explicit request. Never push without confirmation and never bypass git hooks with `--no-verify`.
 
 ## Structure

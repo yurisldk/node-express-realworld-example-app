@@ -9,8 +9,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "lint": "nx lint",
     "validate": "./scripts/validate.sh",
+    "postinstall": "node -e \"const fs=require('fs');if(fs.existsSync('.env.example')&&!fs.existsSync('.env'))fs.copyFileSync('.env.example','.env')\" && prisma generate",
     "migrate": "npx prisma migrate deploy",
-    "db:seed": "dotenv -e .env -- sh -c 'curl -X POST \"localhost:$PORT/api/test-utils/seed-db\" -H \"Authorization: Bearer $TEST_UTILS_TOKEN\"'"
+    "db:seed": "dotenv -e .env -- sh -c 'curl -sf -X POST \"http://localhost:${PORT:-30400}/api/test-utils/seed-db\" -H \"Authorization: Bearer $TEST_UTILS_TOKEN\" && echo'"
   },
   "private": true,
   "prisma": {

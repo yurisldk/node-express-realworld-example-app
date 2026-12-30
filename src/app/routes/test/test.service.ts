@@ -46,3 +46,15 @@ export async function seedDatabase(): Promise<void> {
   await addComment('Great article!', maxArticle.slug, nobiouser.id);
   await addComment('Interesting read.', maxArticle.slug, maxuser.id);
 }
+
+export async function seedDatabaseIfEmpty(
+  seedFn: () => Promise<void> = seedDatabase
+): Promise<boolean> {
+  const userCount = await prisma.user.count();
+  if (userCount > 0) {
+    return false;
+  }
+
+  await seedFn();
+  return true;
+}
