@@ -1,5 +1,19 @@
 {
   "name": "node-express-realworld-example-app",
+  "description": "RealWorld Conduit backend API built with Node.js 22, Express 5, TypeScript, Prisma 7, and PostgreSQL",
+  "keywords": [
+    "realworld",
+    "conduit",
+    "nodejs",
+    "express",
+    "express-5",
+    "typescript",
+    "prisma",
+    "prisma-7",
+    "postgresql",
+    "rest-api",
+    "docker"
+  ],
   "version": "1.2.0",
   "license": "MIT",
   "private": true,

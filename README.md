@@ -82,3 +82,7 @@ Build locally or pull the multi-arch (`linux/amd64`, `linux/arm64`) release imag
 docker build -t realworld-api .
 docker pull ghcr.io/yurisldk/realworld-api:latest
 ```
+
+## Contributing
+
+Pull requests are welcome, including AI-assisted ones. See [CONTRIBUTING.md](CONTRIBUTING.md) for workflow details and [AGENTS.md](AGENTS.md) for repository conventions.
