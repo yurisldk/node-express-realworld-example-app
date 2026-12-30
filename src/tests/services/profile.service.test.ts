@@ -37,7 +37,10 @@ describe('ProfileService', () => {
       prismaMock.user.findUnique.mockResolvedValue(null);
 
       // Then
-      await expect(getProfile(username, id)).rejects.toThrowError();
+      await expect(getProfile(username, id)).rejects.toMatchObject({
+        errorCode: 404,
+        payload: { errors: { profile: ['not found'] } },
+      });
     });
   });
 

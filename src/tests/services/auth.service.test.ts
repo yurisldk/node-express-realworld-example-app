@@ -64,8 +64,10 @@ describe('AuthService', () => {
       };
 
       // Then
-      const error = String({ errors: { username: ["can't be blank"] } });
-      await expect(createUser(user)).rejects.toThrow(error);
+      await expect(createUser(user)).rejects.toMatchObject({
+        errorCode: 422,
+        payload: { errors: { username: ["can't be blank"] } },
+      });
     });
 
     test('should throw an error when creating new user with empty email ', async () => {
@@ -78,8 +80,10 @@ describe('AuthService', () => {
       };
 
       // Then
-      const error = String({ errors: { email: ["can't be blank"] } });
-      await expect(createUser(user)).rejects.toThrow(error);
+      await expect(createUser(user)).rejects.toMatchObject({
+        errorCode: 422,
+        payload: { errors: { email: ["can't be blank"] } },
+      });
     });
 
     test('should throw an error when creating new user with empty password ', async () => {
@@ -92,8 +96,10 @@ describe('AuthService', () => {
       };
 
       // Then
-      const error = String({ errors: { password: ["can't be blank"] } });
-      await expect(createUser(user)).rejects.toThrow(error);
+      await expect(createUser(user)).rejects.toMatchObject({
+        errorCode: 422,
+        payload: { errors: { password: ["can't be blank"] } },
+      });
     });
 
     test('should throw an exception when creating a new user with already existing user on same username ', async () => {
@@ -120,8 +126,15 @@ describe('AuthService', () => {
       mockResolvedValue(prismaUserMock.findUnique, mockedExistingUser);
 
       // Then
-      const error = { email: ['has already been taken'] }.toString();
-      await expect(createUser(user)).rejects.toThrow(error);
+      await expect(createUser(user)).rejects.toMatchObject({
+        errorCode: 422,
+        payload: {
+          errors: {
+            email: ['has already been taken'],
+            username: ['has already been taken'],
+          },
+        },
+      });
     });
   });
 
@@ -161,8 +174,10 @@ describe('AuthService', () => {
       };
 
       // Then
-      const error = String({ errors: { email: ["can't be blank"] } });
-      await expect(login(user)).rejects.toThrow(error);
+      await expect(login(user)).rejects.toMatchObject({
+        errorCode: 422,
+        payload: { errors: { email: ["can't be blank"] } },
+      });
     });
 
     test('should throw an error when the password is empty', async () => {
@@ -173,8 +188,10 @@ describe('AuthService', () => {
       };
 
       // Then
-      const error = String({ errors: { password: ["can't be blank"] } });
-      await expect(login(user)).rejects.toThrow(error);
+      await expect(login(user)).rejects.toMatchObject({
+        errorCode: 422,
+        payload: { errors: { password: ["can't be blank"] } },
+      });
     });
 
     test('should throw an error when no user is found', async () => {
@@ -188,8 +205,10 @@ describe('AuthService', () => {
       mockResolvedValue(prismaUserMock.findUnique, null);
 
       // Then
-      const error = String({ errors: { 'email or password': ['is invalid'] } });
-      await expect(login(noValidUser)).rejects.toThrow(error);
+      await expect(login(noValidUser)).rejects.toMatchObject({
+        errorCode: 403,
+        payload: { errors: { 'email or password': ['is invalid'] } },
+      });
     });
 
     test('should throw an error if the password is wrong', async () => {
@@ -216,8 +235,10 @@ describe('AuthService', () => {
       mockResolvedValue(prismaUserMock.findUnique, mockedResponse);
 
       // Then
-      const error = String({ errors: { 'email or password': ['is invalid'] } });
-      await expect(login(user)).rejects.toThrow(error);
+      await expect(login(user)).rejects.toMatchObject({
+        errorCode: 403,
+        payload: { errors: { 'email or password': ['is invalid'] } },
+      });
     });
   });
 
@@ -260,36 +281,38 @@ describe('AuthService', () => {
     test('should throw an error when updating user with already existing email', async () => {
       mockResolvedValueOnce(prismaUserMock.findUnique, { id: 999 } as never);
 
-      const error = String({ errors: { email: ['has already been taken'] } });
-      await expect(updateUser({ email: 'realworld@me' }, 123)).rejects.toThrow(
-        error
-      );
+      await expect(updateUser({ email: 'realworld@me' }, 123)).rejects.toMatchObject({
+        errorCode: 422,
+        payload: { errors: { email: ['has already been taken'] } },
+      });
     });
 
     test('should throw an error when updating user with already existing username', async () => {
       mockResolvedValueOnce(prismaUserMock.findUnique, { id: 999 } as never);
 
-      const error = String({
-        errors: { username: ['has already been taken'] },
+      await expect(
+        updateUser({ username: 'RealWorld' }, 123)
+      ).rejects.toMatchObject({
+        errorCode: 422,
+        payload: { errors: { username: ['has already been taken'] } },
       });
-      await expect(updateUser({ username: 'RealWorld' }, 123)).rejects.toThrow(
-        error
-      );
     });
 
     test('should throw an error when updating user with already existing email and username', async () => {
       mockResolvedValueOnce(prismaUserMock.findUnique, { id: 999 } as never);
       mockResolvedValueOnce(prismaUserMock.findUnique, { id: 998 } as never);
 
-      const error = String({
-        errors: {
-          email: ['has already been taken'],
-          username: ['has already been taken'],
-        },
-      });
       await expect(
         updateUser({ email: 'realworld@me', username: 'RealWorld' }, 123)
-      ).rejects.toThrow(error);
+      ).rejects.toMatchObject({
+        errorCode: 422,
+        payload: {
+          errors: {
+            email: ['has already been taken'],
+            username: ['has already been taken'],
+          },
+        },
+      });
     });
   });
 });

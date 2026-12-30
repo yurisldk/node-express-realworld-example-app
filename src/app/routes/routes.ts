@@ -21,7 +21,7 @@ if (process.env.NODE_ENV !== 'production') {
     // }
 
     if (!auth || auth !== `Bearer ${process.env.TEST_UTILS_TOKEN}`) {
-      return res.status(401).json({ error: 'Unauthorized' });
+      return res.status(401).json({ errors: { body: ['Unauthorized'] } });
     }
 
     next();

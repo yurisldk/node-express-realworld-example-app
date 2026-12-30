@@ -304,12 +304,12 @@ export const updateArticle = async (article: any, slug: string, id: number) => {
   });
 
   if (!existingArticle) {
-    throw new HttpException(404, {});
+    throw new HttpException(404, { errors: { article: ['not found'] } });
   }
 
   if (existingArticle.author.id !== id) {
     throw new HttpException(403, {
-      message: 'You are not authorized to update this article',
+      errors: { body: ['You are not authorized to update this article'] },
     });
   }
 
@@ -398,12 +398,12 @@ export const deleteArticle = async (slug: string, id: number) => {
   });
 
   if (!existingArticle) {
-    throw new HttpException(404, {});
+    throw new HttpException(404, { errors: { article: ['not found'] } });
   }
 
   if (existingArticle.author.id !== id) {
     throw new HttpException(403, {
-      message: 'You are not authorized to delete this article',
+      errors: { body: ['You are not authorized to delete this article'] },
     });
   }
   await prisma.article.delete({
@@ -528,9 +528,6 @@ export const deleteComment = async (id: number, userId: number) => {
   const comment = await prisma.comment.findFirst({
     where: {
       id,
-      author: {
-        id: userId,
-      },
     },
     select: {
       author: {
@@ -543,12 +540,12 @@ export const deleteComment = async (id: number, userId: number) => {
   });
 
   if (!comment) {
-    throw new HttpException(404, {});
+    throw new HttpException(404, { errors: { comment: ['not found'] } });
   }
 
   if (comment.author.id !== userId) {
     throw new HttpException(403, {
-      message: 'You are not authorized to delete this comment',
+      errors: { body: ['You are not authorized to delete this comment'] },
     });
   }
 
