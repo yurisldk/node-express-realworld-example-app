@@ -48,7 +48,6 @@ docker run --rm -p 30401:80 ghcr.io/yurisldk/realworld:latest
 ### Notes & Cleanup
 
 - Demo accounts (password for all: `test-password`): `maxuser@example.com`, `noimageuser@example.com`, `nobiouser@example.com`, `minuser@example.com`.
-- Re-seed demo data while the API is running: `yarn db:seed`.
 - Optional network latency simulation: set `MIN_REQUEST_DELAY_MS` / `MAX_REQUEST_DELAY_MS` in `.env` (defaults to `0`).
 - Stop containers: `docker compose down` (and `colima stop` on macOS if using Colima).
 - Reset database volume and re-seed: `docker compose down -v && docker compose up -d`.
@@ -95,22 +94,17 @@ yarn validate
 
 ## Scripts
 
-| Script              | Description                                              |
-| ------------------- | -------------------------------------------------------- |
-| `yarn dev`          | Start dev server with watch mode (`tsx watch`)           |
-| `yarn build`        | Compile production build to `dist/api`                   |
-| `yarn start`        | Run compiled production build (`node dist/api/main.js`)  |
-| `yarn test`         | Run Jest unit tests                                      |
-| `yarn test:e2e`     | Run API E2E tests against a running backend              |
-| `yarn typecheck`    | Typecheck `src`, production build config, and `e2e`      |
-| `yarn lint`         | Check ESLint rules across the repository (zero warnings) |
-| `yarn lint:fix`     | Auto-fix ESLint issues                                   |
-| `yarn format:check` | Check Prettier formatting                                |
-| `yarn format`       | Format repository with Prettier                          |
-| `yarn validate`     | Run full validation pipeline (`./scripts/validate.sh`)   |
-| `yarn db:generate`  | Regenerate Prisma client                                 |
-| `yarn db:migrate`   | Apply Prisma migrations (`prisma migrate deploy`)        |
-| `yarn db:seed`      | Seed demo data via `/api/test-utils/seed-db`             |
+| Script            | Description                                                             |
+| ----------------- | ----------------------------------------------------------------------- |
+| `yarn dev`        | Start dev server with watch mode (`tsx watch`)                          |
+| `yarn build`      | Compile production build to `dist/api`                                  |
+| `yarn test`       | Run Jest unit tests                                                     |
+| `yarn test:e2e`   | Run API E2E tests against a running backend                             |
+| `yarn lint`       | Check ESLint rules across the repository (`--fix` to auto-fix)          |
+| `yarn validate`   | Run full validation pipeline (Prisma, `tsc`, ESLint, unit tests, build) |
+| `yarn db:migrate` | Apply Prisma migrations (`prisma migrate deploy`)                       |
+
+Direct CLI tools when needed: `yarn prisma generate` (regenerate Prisma client), `yarn prettier --write .` (format repository).
 
 ## Docker & Deployment
 

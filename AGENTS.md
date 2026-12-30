@@ -19,7 +19,7 @@
 ## Engineering Rules
 
 - **API contract**: preserve the RealWorld API specification (routes, status codes, JSON envelopes `{ user }`, `{ profile }`, `{ article }`, `{ articles, articlesCount }`, `{ comment }`, `{ comments }`, `{ tags }`, and `Token <jwt>` / `Bearer <jwt>` auth headers). Call out any breaking or schema-changing edits explicitly.
-- **Prisma**: after changing `src/prisma/schema.prisma`, regenerate the client (`yarn db:generate`) and add a migration for schema changes.
+- **Prisma**: after changing `src/prisma/schema.prisma`, regenerate the client (`yarn prisma generate`) and add a migration for schema changes.
 - **Minimal diff**: keep changes scoped to the task; do not refactor untouched template code or mix unrelated cleanups.
 - **Tests**: add or update focused unit tests in `src/tests/` when changing service or utility behavior; observe a new test fail before passing.
 - **No check weakening**: never silence errors with `@ts-ignore`, `eslint-disable`, or skipped tests.
@@ -28,10 +28,9 @@
 
 - Run project validation: `yarn validate` or `./scripts/validate.sh` (Prisma client generation, `tsc --noEmit`, ESLint, unit tests, build).
 - Key commands:
-  - Generate Prisma client: `yarn db:generate`
+  - Generate Prisma client: `yarn prisma generate`
   - Apply migrations: `yarn db:migrate`
-  - Typecheck: `yarn typecheck`
-  - Lint: `yarn lint`
+  - Lint: `yarn lint` (`yarn lint --fix` to auto-fix)
   - Unit tests: `yarn test`
   - API E2E tests (against running API + Postgres): `yarn test:e2e`
   - Build: `yarn build`

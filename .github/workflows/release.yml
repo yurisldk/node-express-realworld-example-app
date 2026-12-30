@@ -56,10 +56,10 @@ jobs:
         run: yarn install --frozen-lockfile --ignore-scripts
 
       - name: Generate Prisma client
-        run: yarn db:generate
+        run: yarn prisma generate
 
       - name: Typecheck
-        run: yarn typecheck
+        run: yarn tsc --noEmit && yarn tsc --noEmit -p tsconfig.build.json && yarn tsc --noEmit -p e2e/tsconfig.json
 
       - name: Lint
         run: yarn lint

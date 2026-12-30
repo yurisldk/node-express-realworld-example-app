@@ -6,18 +6,11 @@
   "scripts": {
     "dev": "tsx watch src/main.ts",
     "build": "rm -rf dist/api && tsc -p tsconfig.build.json && node -e \"const fs=require('fs');if(fs.existsSync('src/assets'))fs.cpSync('src/assets','dist/api/assets',{recursive:true})\"",
-    "start": "node dist/api/main.js",
     "test": "jest",
     "test:e2e": "jest --config e2e/jest.config.js",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.build.json && tsc --noEmit -p e2e/tsconfig.json",
     "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
-    "format:check": "prettier --check . --ignore-path .gitignore",
-    "format": "prettier --write . --ignore-path .gitignore",
     "validate": "./scripts/validate.sh",
-    "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
-    "db:seed": "dotenv -e .env -- sh -c 'curl -sf -X POST \"http://localhost:${PORT:-30400}/api/test-utils/seed-db\" -H \"Authorization: Bearer $TEST_UTILS_TOKEN\" && echo'",
     "postinstall": "node -e \"const fs=require('fs');if(fs.existsSync('.env.example')&&!fs.existsSync('.env'))fs.copyFileSync('.env.example','.env')\" && prisma generate"
   },
   "dependencies": {
