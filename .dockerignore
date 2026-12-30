@@ -1,10 +1,9 @@
 .git
 .github
-.nx
 .vscode
 coverage
 dist
+docs
 node_modules
-tmp
 .env
 .DS_Store

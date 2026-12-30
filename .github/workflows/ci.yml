@@ -37,7 +37,7 @@ jobs:
         run: yarn install --frozen-lockfile --ignore-scripts
 
       - name: Generate Prisma client
-        run: yarn prisma:generate
+        run: yarn db:generate
 
       - name: Typecheck
         run: yarn typecheck

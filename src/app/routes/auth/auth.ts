@@ -17,22 +17,28 @@ export const getTokenFromHeaders = (req: Request): string | undefined => {
   return undefined;
 };
 
+export const getAuthUserId = (req: Request): number => {
+  const userId = req.auth?.user?.id;
+  if (typeof userId !== 'number' || !Number.isInteger(userId) || userId <= 0) {
+    throw new HttpException(401, {
+      errors: { body: ['missing authorization credentials'] },
+    });
+  }
+
+  return userId;
+};
+
 const requireValidAuthUser = (
   req: Request,
   _res: Response,
   next: NextFunction
 ) => {
-  const userId = req.auth?.user?.id;
-  if (typeof userId !== 'number' || !Number.isInteger(userId) || userId <= 0) {
-    next(
-      new HttpException(401, {
-        errors: { body: ['missing authorization credentials'] },
-      })
-    );
-    return;
+  try {
+    getAuthUserId(req);
+    next();
+  } catch (error) {
+    next(error);
   }
-
-  next();
 };
 
 const auth = {

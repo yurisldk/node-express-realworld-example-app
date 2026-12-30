@@ -122,9 +122,8 @@ export const createUser = async (
 
   const hashedPassword = await bcrypt.hash(password, 10);
 
-  let user;
   try {
-    user = await prisma.user.create({
+    const user = await prisma.user.create({
       data: {
         username,
         email,
@@ -140,14 +139,14 @@ export const createUser = async (
         image: true,
       },
     });
-  } catch (error) {
-    mapUserUniqueError(error);
-  }
 
-  return {
-    ...user,
-    token: generateToken(user.id),
-  };
+    return {
+      ...user,
+      token: generateToken(user.id),
+    };
+  } catch (error) {
+    throw mapUserUniqueError(error);
+  }
 };
 
 export const login = async (userPayload: LoginInput) => {
@@ -247,9 +246,8 @@ export const updateUser = async (userPayload: UpdateUserInput, id: number) => {
     excludeUserId: id,
   });
 
-  let user;
   try {
-    user = await prisma.user.update({
+    const user = await prisma.user.update({
       where: {
         id: id,
       },
@@ -268,17 +266,17 @@ export const updateUser = async (userPayload: UpdateUserInput, id: number) => {
         image: true,
       },
     });
+
+    return {
+      ...user,
+      token: generateToken(user.id),
+    };
   } catch (error) {
     if (isPrismaError(error, 'P2025')) {
       throw new HttpException(401, {
         errors: { body: ['missing authorization credentials'] },
       });
     }
-    mapUserUniqueError(error);
+    throw mapUserUniqueError(error);
   }
-
-  return {
-    ...user,
-    token: generateToken(user.id),
-  };
 };

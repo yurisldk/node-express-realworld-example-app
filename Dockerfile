@@ -6,7 +6,7 @@ ENV CHECKPOINT_DISABLE=1
 COPY package.json yarn.lock ./
 RUN yarn install --frozen-lockfile --ignore-scripts
 
-COPY prisma.config.ts tsconfig.json tsconfig.app.json tsconfig.build.json ./
+COPY prisma.config.ts tsconfig.json tsconfig.build.json ./
 COPY src ./src
 RUN ./node_modules/.bin/prisma generate && yarn build
 
@@ -25,7 +25,7 @@ COPY --from=builder /app/src/prisma ./src/prisma
 
 RUN chown -R api:api /app
 
-COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
 USER api

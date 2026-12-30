@@ -9,14 +9,16 @@
     "start": "node dist/api/main.js",
     "test": "jest",
     "test:e2e": "jest --config e2e/jest.config.js",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.spec.json",
-    "lint": "eslint src e2e --max-warnings 0",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.build.json && tsc --noEmit -p e2e/tsconfig.json",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix --max-warnings 0",
     "format:check": "prettier --check . --ignore-path .gitignore",
+    "format": "prettier --write . --ignore-path .gitignore",
     "validate": "./scripts/validate.sh",
-    "prisma:generate": "prisma generate",
-    "postinstall": "node -e \"const fs=require('fs');if(fs.existsSync('.env.example')&&!fs.existsSync('.env'))fs.copyFileSync('.env.example','.env')\" && prisma generate",
-    "migrate": "prisma migrate deploy",
-    "db:seed": "dotenv -e .env -- sh -c 'curl -sf -X POST \"http://localhost:${PORT:-30400}/api/test-utils/seed-db\" -H \"Authorization: Bearer $TEST_UTILS_TOKEN\" && echo'"
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:seed": "dotenv -e .env -- sh -c 'curl -sf -X POST \"http://localhost:${PORT:-30400}/api/test-utils/seed-db\" -H \"Authorization: Bearer $TEST_UTILS_TOKEN\" && echo'",
+    "postinstall": "node -e \"const fs=require('fs');if(fs.existsSync('.env.example')&&!fs.existsSync('.env'))fs.copyFileSync('.env.example','.env')\" && prisma generate"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",

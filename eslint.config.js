@@ -13,9 +13,22 @@ module.exports = [
     ],
   },
   js.configs.recommended,
-  ...tseslint.configs.recommended,
   {
-    files: ['src/**/*.ts', 'e2e/**/*.{ts,js}'],
+    files: ['**/*.js'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'commonjs',
+      globals: {
+        ...globals.node,
+      },
+    },
+  },
+  ...tseslint.configs.recommended.map((config) => ({
+    ...config,
+    files: ['**/*.ts'],
+  })),
+  {
+    files: ['src/**/*.ts', 'e2e/**/*.ts', '*.config.ts'],
     languageOptions: {
       globals: {
         ...globals.node,

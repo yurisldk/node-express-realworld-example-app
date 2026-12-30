@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response, Router } from 'express';
-import auth from '../auth/auth';
+import auth, { getAuthUserId } from '../auth/auth';
 import {
   addComment,
   createArticle,
@@ -50,7 +50,7 @@ router.get(
       const result = await getFeed(
         req.query.offset,
         req.query.limit,
-        req.auth?.user?.id,
+        getAuthUserId(req),
       );
       res.json(result);
     } catch (error) {
@@ -70,7 +70,7 @@ router.get(
  */
 router.post('/articles', auth.required, async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const article = await createArticle(req.body?.article, req.auth?.user?.id);
+    const article = await createArticle(req.body?.article, getAuthUserId(req));
     res.status(201).json({ article });
   } catch (error) {
     next(error);
@@ -112,7 +112,7 @@ router.put(
   auth.required,
   async (req: Request<{ slug: string }>, res: Response, next: NextFunction) => {
     try {
-      const article = await updateArticle(req.body?.article, req.params.slug, req.auth?.user?.id);
+      const article = await updateArticle(req.body?.article, req.params.slug, getAuthUserId(req));
       res.json({ article });
     } catch (error) {
       next(error);
@@ -131,7 +131,7 @@ router.delete(
   auth.required,
   async (req: Request<{ slug: string }>, res: Response, next: NextFunction) => {
     try {
-      await deleteArticle(req.params.slug, req.auth?.user?.id);
+      await deleteArticle(req.params.slug, getAuthUserId(req));
       res.sendStatus(204);
     } catch (error) {
       next(error);
@@ -172,7 +172,7 @@ router.post(
   auth.required,
   async (req: Request<{ slug: string }>, res: Response, next: NextFunction) => {
     try {
-      const comment = await addComment(req.body?.comment?.body, req.params.slug, req.auth?.user?.id);
+      const comment = await addComment(req.body?.comment?.body, req.params.slug, getAuthUserId(req));
       res.json({ comment });
     } catch (error) {
       next(error);
@@ -192,7 +192,7 @@ router.delete(
   auth.required,
   async (req: Request<{ slug: string; id: string }>, res: Response, next: NextFunction) => {
     try {
-      await deleteComment(req.params.id, req.auth?.user?.id, req.params.slug);
+      await deleteComment(req.params.id, getAuthUserId(req), req.params.slug);
       res.sendStatus(204);
     } catch (error) {
       next(error);
@@ -212,7 +212,7 @@ router.post(
   auth.required,
   async (req: Request<{ slug: string }>, res: Response, next: NextFunction) => {
     try {
-      const article = await favoriteArticle(req.params.slug, req.auth?.user?.id);
+      const article = await favoriteArticle(req.params.slug, getAuthUserId(req));
       res.json({ article });
     } catch (error) {
       next(error);
@@ -232,7 +232,7 @@ router.delete(
   auth.required,
   async (req: Request<{ slug: string }>, res: Response, next: NextFunction) => {
     try {
-      const article = await unfavoriteArticle(req.params.slug, req.auth?.user?.id);
+      const article = await unfavoriteArticle(req.params.slug, getAuthUserId(req));
       res.json({ article });
     } catch (error) {
       next(error);

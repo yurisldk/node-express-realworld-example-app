@@ -29,10 +29,11 @@ run() {
   fi
 }
 
-run prisma-generate ./node_modules/.bin/prisma generate
-run typecheck-app ./node_modules/.bin/tsc --noEmit -p tsconfig.app.json
-run typecheck-spec ./node_modules/.bin/tsc --noEmit -p tsconfig.spec.json
-run lint ./node_modules/.bin/eslint src e2e --max-warnings 0
+run db-generate ./node_modules/.bin/prisma generate
+run typecheck ./node_modules/.bin/tsc --noEmit
+run typecheck-build ./node_modules/.bin/tsc --noEmit -p tsconfig.build.json
+run typecheck-e2e ./node_modules/.bin/tsc --noEmit -p e2e/tsconfig.json
+run lint ./node_modules/.bin/eslint . --max-warnings 0
 run unit-tests ./node_modules/.bin/jest
 run build ./node_modules/.bin/tsc -p tsconfig.build.json
 

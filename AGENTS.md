@@ -13,12 +13,13 @@
 - `src/app/routes/test/` - non-production test helpers (`/api/test-utils/reset-db`, `/api/test-utils/seed-db`), gated by `NODE_ENV !== 'production'` and `Authorization: Bearer <TEST_UTILS_TOKEN>`.
 - `src/prisma/` - `schema.prisma`, SQL migrations, `prisma-client.ts`, and git-ignored generated client (`src/prisma/generated/`).
 - `src/tests/` - Jest unit tests using mocked Prisma (`prisma-mock.ts`).
+- `docker/entrypoint.sh` - container entrypoint (waits for PostgreSQL, runs migrations, starts `node api/main.js`).
 - `e2e/` - Jest e2e tests against a running API instance.
 
 ## Engineering Rules
 
 - **API contract**: preserve the RealWorld API specification (routes, status codes, JSON envelopes `{ user }`, `{ profile }`, `{ article }`, `{ articles, articlesCount }`, `{ comment }`, `{ comments }`, `{ tags }`, and `Token <jwt>` / `Bearer <jwt>` auth headers). Call out any breaking or schema-changing edits explicitly.
-- **Prisma**: after changing `src/prisma/schema.prisma`, regenerate the client (`yarn prisma:generate`) and add a migration for schema changes.
+- **Prisma**: after changing `src/prisma/schema.prisma`, regenerate the client (`yarn db:generate`) and add a migration for schema changes.
 - **Minimal diff**: keep changes scoped to the task; do not refactor untouched template code or mix unrelated cleanups.
 - **Tests**: add or update focused unit tests in `src/tests/` when changing service or utility behavior; observe a new test fail before passing.
 - **No check weakening**: never silence errors with `@ts-ignore`, `eslint-disable`, or skipped tests.
@@ -27,9 +28,11 @@
 
 - Run project validation: `yarn validate` or `./scripts/validate.sh` (Prisma client generation, `tsc --noEmit`, ESLint, unit tests, build).
 - Key commands:
-  - Generate Prisma client: `yarn prisma:generate`
+  - Generate Prisma client: `yarn db:generate`
+  - Apply migrations: `yarn db:migrate`
   - Typecheck: `yarn typecheck`
   - Lint: `yarn lint`
   - Unit tests: `yarn test`
+  - API E2E tests (against running API + Postgres): `yarn test:e2e`
   - Build: `yarn build`
 - Report only commands actually run and observed results.
