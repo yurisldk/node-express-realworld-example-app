@@ -1,127 +1,84 @@
-# RealWorld Backend (Node / Express / Prisma)
+# RealWorld Backend
 
-![RealWorld Backend](./docs/assets/project-logo.png)
-
-A backend implementation of the [RealWorld](https://github.com/gothinkster/realworld) Conduit API built with Node.js 22, Express 5, TypeScript, Prisma 7, and PostgreSQL. Serves as the API for [realworld-react-fsd](https://github.com/yurisldk/realworld-react-fsd).
+[RealWorld](https://github.com/gothinkster/realworld) Conduit API built with Node.js 22, Express 5, TypeScript, Prisma 7, and PostgreSQL. Serves as the backend for [realworld-react-fsd](https://github.com/yurisldk/realworld-react-fsd).
 
 ## Quick Start
 
-Both the backend (`http://localhost:30400/api`) and frontend (`http://localhost:30401`) can run locally or in Docker in any combination.
-
-Requires Docker and Docker Compose (plus Node.js 22+ and Yarn for host development). On macOS, use [Docker Desktop](https://www.docker.com/products/docker-desktop/) or [Colima](https://github.com/abiosoft/colima) (start it first):
+Requires Docker with Docker Compose.
 
 ```bash
-colima start --cpu 2 --memory 2
+docker compose up -d   # PostgreSQL (:30432) + API on http://localhost:30400/api
 ```
 
-### 1. Start the backend (`http://localhost:30400/api`)
+On first start, Prisma migrations run and an empty database is seeded with demo data automatically (`AUTO_SEED=true`).
 
-- **Container (recommended):**
+<details>
+<summary>Local Node dev, frontend pairing, demo accounts, and cleanup</summary>
 
-```bash
-docker compose up -d
-```
-
-Add `--build` to rebuild after local code changes (`docker compose up -d --build`). PostgreSQL is exposed on `localhost:30432`; on first start, migrations run automatically and an empty database is seeded with demo data (`AUTO_SEED=true`).
-
-- **Local Node (PostgreSQL in Docker):**
+**Run API on host with PostgreSQL in Docker** (requires Node.js 22+ and Yarn):
 
 ```bash
 docker compose up -d db
-yarn install
+yarn install           # creates .env from .env.example and generates Prisma client
 yarn db:migrate
 yarn dev
 ```
 
-`yarn install` automatically creates `.env` from `.env.example` and generates the Prisma client.
-
-### 2. Optional: start the frontend (`http://localhost:30401`)
-
-- **Container (no need to clone the frontend repo):**
+**Start the frontend (`http://localhost:30401`):**
 
 ```bash
 docker run --rm -p 30401:80 ghcr.io/yurisldk/realworld:latest
 ```
 
-- **Local frontend:** run `yarn install && yarn dev` in [realworld-react-fsd](https://github.com/yurisldk/realworld-react-fsd).
+Or run `yarn install && yarn dev` in [realworld-react-fsd](https://github.com/yurisldk/realworld-react-fsd).
 
-### Notes & Cleanup
+**Demo accounts** (password for all: `test-password`):
+`maxuser@example.com`, `noimageuser@example.com`, `nobiouser@example.com`, `minuser@example.com`.
 
-- Demo accounts (password for all: `test-password`): `maxuser@example.com`, `noimageuser@example.com`, `nobiouser@example.com`, `minuser@example.com`.
-- Optional network latency simulation: set `MIN_REQUEST_DELAY_MS` / `MAX_REQUEST_DELAY_MS` in `.env` (defaults to `0`).
-- Stop containers: `docker compose down` (and `colima stop` on macOS if using Colima).
-- Reset database volume and re-seed: `docker compose down -v && docker compose up -d`.
+**Useful options:**
 
-## Tech Stack
+- Rebuild container after local changes: `docker compose up -d --build`
+- Simulate network latency: set `MIN_REQUEST_DELAY_MS` / `MAX_REQUEST_DELAY_MS` in `.env`
+- Stop containers: `docker compose down` (add `-v` to wipe and re-seed DB)
+- macOS with Colima: `colima start --cpu 2 --memory 2` before starting, `colima stop` when done
 
-- **Node.js 22**, **Express 5**, **TypeScript 5.9**
-- **Prisma 7** (`@prisma/adapter-pg`), **PostgreSQL 15**
-- **JWT** (`jsonwebtoken`, `express-jwt`), **bcryptjs**
-- **Jest**, **ts-jest**, **axios** (unit and API E2E tests)
-- **ESLint 9**, **Prettier**
-- **Docker**, **Docker Compose**
+</details>
 
-## Project Structure
+## Structure
 
-- `src/main.ts` — Express app setup, CORS, optional delay middleware, static `/assets`, global error handler
+```mermaid
+flowchart LR
+  client["Client / Frontend"] --> express["Express 5 (routes, error handler)"]
+  express --> prisma["Prisma 7 (@prisma/adapter-pg)"]
+  prisma --> pg["PostgreSQL 15"]
+```
+
+- `src/main.ts` — Express setup, CORS, optional delay middleware, static `/assets`, global error handler
 - `src/app/routes/` — domain routers (`article`, `auth`, `profile`, `tag`) and non-production `test` helpers
 - `src/app/middleware/` — unified JSON error handler (`{ errors: Record<string, string[]> }`)
-- `src/prisma/` — Prisma schema, SQL migrations, client factory, and git-ignored generated client
-- `src/tests/` — Jest unit tests with mocked Prisma
-- `e2e/` — API E2E tests running against a live API + PostgreSQL instance
-- `docker/` — container entrypoint script (`entrypoint.sh`)
+- `src/prisma/` — Prisma schema, SQL migrations, and client factory
+- `src/tests/` & `e2e/` — Jest unit tests (mocked Prisma) and API E2E tests (live API + Postgres)
+- `docker/` — container entrypoint (`entrypoint.sh`)
 
-## Testing
+## Commands
 
-- **Unit tests** (mocked Prisma, no database required):
+| Command           | What it does                                                             |
+| ----------------- | ------------------------------------------------------------------------ |
+| `yarn dev`        | Start dev server in watch mode (`tsx watch`)                             |
+| `yarn build`      | Compile production build to `dist/api`                                   |
+| `yarn test`       | Run Jest unit tests (no database required)                               |
+| `yarn test:e2e`   | Run API E2E tests (requires running API + Postgres on `:30400`)          |
+| `yarn lint`       | Run ESLint across the repository (`--fix` to auto-fix)                   |
+| `yarn validate`   | Run Prisma generate, TypeScript (`src`/build/`e2e`), ESLint, Jest, build |
+| `yarn db:migrate` | Apply Prisma migrations (`prisma migrate deploy`)                        |
 
-```bash
-yarn test
-```
+Other tools via Yarn: `yarn prisma generate` (regenerate Prisma client), `yarn prettier --write .` (format files).
 
-- **API E2E tests** (against a running API + PostgreSQL instance on `http://localhost:30400`):
+## Docker
 
-```bash
-docker compose up -d --build
-yarn test:e2e
-```
-
-- **Full validation** (Prisma generation, TypeScript typecheck for app/build/e2e, ESLint, unit tests, production build):
-
-```bash
-yarn validate
-```
-
-## Scripts
-
-| Script            | Description                                                             |
-| ----------------- | ----------------------------------------------------------------------- |
-| `yarn dev`        | Start dev server with watch mode (`tsx watch`)                          |
-| `yarn build`      | Compile production build to `dist/api`                                  |
-| `yarn test`       | Run Jest unit tests                                                     |
-| `yarn test:e2e`   | Run API E2E tests against a running backend                             |
-| `yarn lint`       | Check ESLint rules across the repository (`--fix` to auto-fix)          |
-| `yarn validate`   | Run full validation pipeline (Prisma, `tsc`, ESLint, unit tests, build) |
-| `yarn db:migrate` | Apply Prisma migrations (`prisma migrate deploy`)                       |
-
-Direct CLI tools when needed: `yarn prisma generate` (regenerate Prisma client), `yarn prettier --write .` (format repository).
-
-## Docker & Deployment
-
-Build the image locally:
+Build locally or pull the multi-arch (`linux/amd64`, `linux/arm64`) release image from GitHub Container Registry:
 
 ```bash
 docker build -t realworld-api .
-```
-
-Prebuilt multi-arch (`linux/amd64`, `linux/arm64`) release images are published to GitHub Container Registry:
-
-```bash
 docker pull ghcr.io/yurisldk/realworld-api:latest
 ```
-
-## Related Links
-
-- [Frontend (`realworld-react-fsd`)](https://github.com/yurisldk/realworld-react-fsd)
-- [RealWorld API Spec](https://github.com/gothinkster/realworld/tree/main/api)
-- [Issue Tracker](https://github.com/yurisldk/node-express-realworld-example-app/issues)
