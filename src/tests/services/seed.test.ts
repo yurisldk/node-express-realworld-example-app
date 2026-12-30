@@ -1,11 +1,11 @@
 import prismaMock from '../prisma-mock';
-import { seedDatabaseIfEmpty } from '../../app/routes/test/test.service';
+import { seedDatabaseIfEmpty } from '../../prisma/seed';
 
 const prismaUserMock = prismaMock.user as unknown as {
   count: jest.Mock;
 };
 
-describe('TestService', () => {
+describe('Prisma seed', () => {
   describe('seedDatabaseIfEmpty', () => {
     it('skips seeding when users already exist', async () => {
       prismaUserMock.count.mockResolvedValue(2);

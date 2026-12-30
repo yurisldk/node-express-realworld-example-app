@@ -10,8 +10,8 @@
 
 - `src/main.ts` - Express setup, CORS, artificial request latency middleware (`MIN_REQUEST_DELAY_MS` / `MAX_REQUEST_DELAY_MS`), static `/assets`, global error handler (`HttpException`, `UnauthorizedError`).
 - `src/app/routes/routes.ts` - mounts domain routers under `/api`: `article`, `auth`, `profile`, `tag`.
-- `src/app/routes/test/` - non-production test helpers (`/api/test-utils/reset-db`, `/api/test-utils/seed-db`), gated by `NODE_ENV !== 'production'` and `Authorization: Bearer <TEST_UTILS_TOKEN>`.
-- `src/prisma/` - `schema.prisma`, SQL migrations, `prisma-client.ts`, and git-ignored generated client (`src/prisma/generated/`).
+- `src/app/routes/test/` - non-production test helper (`/api/test-utils/reset-db`), gated by `NODE_ENV !== 'production'` and `Authorization: Bearer <TEST_UTILS_TOKEN>`.
+- `src/prisma/` - `schema.prisma`, SQL migrations, demo seed (`seed.ts`), `prisma-client.ts`, and git-ignored generated client (`src/prisma/generated/`).
 - `src/tests/` - Jest unit tests using mocked Prisma (`prisma-mock.ts`).
 - `docker/entrypoint.sh` - container entrypoint (waits for PostgreSQL, runs migrations, starts `node api/main.js`).
 - `e2e/` - Jest e2e tests against a running API instance.

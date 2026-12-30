@@ -3,7 +3,6 @@ import {
   authHeaders,
   registerUser,
   resetDb,
-  seedDb,
 } from '../support/api-client';
 
 describe('Articles, Comments, Profiles, Feeds, and Tags API E2E', () => {
@@ -282,14 +281,41 @@ describe('Articles, Comments, Profiles, Feeds, and Tags API E2E', () => {
     expect(unfollowed.data.profile.following).toBe(false);
   });
 
-  it('seeds deterministic sample data excluding unused tags from /api/tags', async () => {
-    await seedDb();
+  it('excludes unused tags from /api/tags and preserves explicit empty profile image', async () => {
+    const author = await registerUser({
+      email: 'noimage@example.com',
+      username: 'no_image_author',
+      password: 'password123',
+      image: '',
+    });
+
+    const created = await api.post(
+      '/api/articles',
+      {
+        article: {
+          title: 'Tag Lifecycle Article',
+          description: 'Checking active vs unused tags',
+          body: 'Body text',
+          tagList: ['active-tag', 'removed-tag'],
+        },
+      },
+      { headers: authHeaders(author.token) }
+    );
+    expect(created.status).toBe(201);
+    const slug = created.data.article.slug as string;
+
+    const updated = await api.put(
+      `/api/articles/${slug}`,
+      { article: { tagList: ['active-tag'] } },
+      { headers: authHeaders(author.token) }
+    );
+    expect(updated.status).toBe(200);
 
     const tagsRes = await api.get('/api/tags');
     expect(tagsRes.status).toBe(200);
-    expect(tagsRes.data.tags).toEqual(['tag-1', 'tag-2']);
+    expect(tagsRes.data.tags).toEqual(['active-tag']);
 
-    const profileRes = await api.get('/api/profiles/no_image_user');
+    const profileRes = await api.get(`/api/profiles/${author.username}`);
     expect(profileRes.status).toBe(200);
     expect(profileRes.data.profile.image).toBe('');
   });

@@ -32,8 +32,8 @@ docker run --rm -p 30401:80 ghcr.io/yurisldk/realworld:latest
 
 Or run `yarn install && yarn dev` in [realworld-react-fsd](https://github.com/yurisldk/realworld-react-fsd).
 
-**Demo accounts** (password for all: `test-password`):
-`maxuser@example.com`, `noimageuser@example.com`, `nobiouser@example.com`, `minuser@example.com`.
+**Demo accounts** (password for all: `demo1234`):
+`demo@example.com`, `alice@example.com`, `bob@example.com`.
 
 **Useful options:**
 
@@ -56,7 +56,7 @@ flowchart LR
 - `src/main.ts` — Express setup, CORS, optional delay middleware, static `/assets`, global error handler
 - `src/app/routes/` — domain routers (`article`, `auth`, `profile`, `tag`) and non-production `test` helpers
 - `src/app/middleware/` — unified JSON error handler (`{ errors: Record<string, string[]> }`)
-- `src/prisma/` — Prisma schema, SQL migrations, and client factory
+- `src/prisma/` — Prisma schema, SQL migrations, demo seed (`seed.ts`), and client factory
 - `src/tests/` & `e2e/` — Jest unit tests (mocked Prisma) and API E2E tests (live API + Postgres)
 - `docker/` — container entrypoint (`entrypoint.sh`)
 
@@ -72,7 +72,7 @@ flowchart LR
 | `yarn validate`   | Run Prisma generate, TypeScript (`src`/build/`e2e`), ESLint, Jest, build |
 | `yarn db:migrate` | Apply Prisma migrations (`prisma migrate deploy`)                        |
 
-Other tools via Yarn: `yarn prisma generate` (regenerate Prisma client), `yarn prettier --write .` (format files).
+Other tools via Yarn: `yarn prisma generate` (regenerate Prisma client), `yarn prisma db seed` (seed empty DB with demo data), `yarn prettier --write .` (format files).
 
 ## Docker
 

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { api, rawRequest, resetDb, seedDb } from '../support/api-client';
+import { api, rawRequest, resetDb } from '../support/api-client';
 
 describe('Server routing, error handling, and test-utils', () => {
   it('GET / returns API status', async () => {
@@ -46,6 +46,5 @@ describe('Server routing, error handling, and test-utils', () => {
     expect(wrongAuth.data).toEqual({ errors: { body: ['Unauthorized'] } });
 
     await resetDb();
-    await seedDb();
   });
 });

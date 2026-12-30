@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import routes from './app/routes/routes';
 import { errorHandler } from './app/middleware/error-handler';
-import { seedDatabaseIfEmpty } from './app/routes/test/test.service';
+import { seedDatabaseIfEmpty } from './prisma/seed';
 import { getJwtSecret } from './app/routes/auth/token.utils';
 
 export const app = express();
