@@ -2,8 +2,10 @@ import 'dotenv/config';
 import path from 'path';
 import express from 'express';
 import cors from 'cors';
+import { rateLimit } from 'express-rate-limit';
 import routes from './app/routes/routes';
 import { errorHandler } from './app/middleware/error-handler';
+import { createRateLimitOptions } from './app/middleware/rate-limit';
 import { seedDatabaseIfEmpty } from './prisma/seed';
 import { getJwtSecret } from './app/routes/auth/token.utils';
 
@@ -46,6 +48,7 @@ app.use((req, res, next) => {
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(rateLimit(createRateLimitOptions()));
 app.use(routes);
 
 // Serves images

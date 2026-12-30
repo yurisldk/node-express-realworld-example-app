@@ -14,6 +14,7 @@
 - Added multi-arch (`linux/amd64`, `linux/arm64`) Docker builds and simplified `docker-compose.yml` onboarding with PostgreSQL healthchecks and `AUTO_SEED=true`
 - Moved demo data seeding to `src/prisma/seed.ts` with idempotent `demo` / `alice` / `bob` accounts
 - Added full API E2E test coverage (`yarn test:e2e`), Husky + `lint-staged` + `commitlint` hooks, and cross-platform scripts
+- Added API rate limiting (`express-rate-limit`, configurable via `RATE_LIMIT_MAX`) with unified `429` error responses
 - Added `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, GitHub issue/PR templates, and `LICENSE`
 
 ### 🐛 Bug Fixes
