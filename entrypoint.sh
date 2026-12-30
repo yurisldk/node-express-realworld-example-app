@@ -18,4 +18,4 @@ echo "Running migrations..."
 ./node_modules/.bin/prisma migrate deploy
 
 echo "Starting application..."
-exec node api
+exec node api/main.js

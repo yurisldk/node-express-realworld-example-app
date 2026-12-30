@@ -14,7 +14,12 @@ const prismaCommentMock = prismaMock.comment as unknown as {
 
 const prismaArticleMock = prismaMock.article as unknown as {
   findFirst: { mockResolvedValue: (value: unknown) => void };
+  update: { mockResolvedValue: (value: unknown) => void };
   delete: unknown;
+};
+
+const prismaUserMock = prismaMock.user as unknown as {
+  findUnique: { mockResolvedValue: (value: unknown) => void };
 };
 
 describe('ArticleService', () => {
@@ -120,7 +125,6 @@ describe('ArticleService', () => {
     test('should return the favorited article', async () => {
       // Given
       const slug = 'How-to-train-your-dragon';
-      const username = 'RealWorld';
 
       const mockedUserResponse = {
         id: 123,
@@ -153,10 +157,8 @@ describe('ArticleService', () => {
       };
 
       // When
-      // @ts-ignore
-      prismaMock.user.findUnique.mockResolvedValue(mockedUserResponse);
-      // @ts-ignore
-      prismaMock.article.update.mockResolvedValue(mockedArticleResponse);
+      prismaUserMock.findUnique.mockResolvedValue(mockedUserResponse);
+      prismaArticleMock.update.mockResolvedValue(mockedArticleResponse);
 
       // Then
       await expect(favoriteArticle(slug, mockedUserResponse.id)).resolves.toHaveProperty(
@@ -168,10 +170,9 @@ describe('ArticleService', () => {
       // Given
       const id = 123;
       const slug = 'how-to-train-your-dragon';
-      const username = 'RealWorld';
 
       // When
-      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaUserMock.findUnique.mockResolvedValue(null);
 
       // Then
       await expect(favoriteArticle(slug, id)).rejects.toThrowError();
@@ -181,7 +182,6 @@ describe('ArticleService', () => {
     test('should return the unfavorited article', async () => {
       // Given
       const slug = 'How-to-train-your-dragon';
-      const username = 'RealWorld';
 
       const mockedUserResponse = {
         id: 123,
@@ -214,8 +214,8 @@ describe('ArticleService', () => {
       };
 
       // When
-      prismaMock.user.findUnique.mockResolvedValue(mockedUserResponse);
-      prismaMock.article.update.mockResolvedValue(mockedArticleResponse);
+      prismaUserMock.findUnique.mockResolvedValue(mockedUserResponse);
+      prismaArticleMock.update.mockResolvedValue(mockedArticleResponse);
 
       // Then
       await expect(unfavoriteArticle(slug, mockedUserResponse.id)).resolves.toHaveProperty(
@@ -227,10 +227,9 @@ describe('ArticleService', () => {
       // Given
       const id = 123;
       const slug = 'how-to-train-your-dragon';
-      const username = 'RealWorld';
 
       // When
-      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaUserMock.findUnique.mockResolvedValue(null);
 
       // Then
       await expect(unfavoriteArticle(slug, id)).rejects.toThrowError();

@@ -1,6 +1,11 @@
 import prismaMock from '../prisma-mock';
 import { followUser, getProfile, unfollowUser } from '../../app/routes/profile/profile.service';
 
+const prismaUserMock = prismaMock.user as unknown as {
+  findUnique: { mockResolvedValue: (value: unknown) => void };
+  update: { mockResolvedValue: (value: unknown) => void };
+};
+
 describe('ProfileService', () => {
   describe('getProfile', () => {
     test('should return a following property', async () => {
@@ -21,8 +26,7 @@ describe('ProfileService', () => {
       };
 
       // When
-      // @ts-ignore
-      prismaMock.user.findUnique.mockResolvedValue(mockedResponse);
+      prismaUserMock.findUnique.mockResolvedValue(mockedResponse);
 
       // Then
       await expect(getProfile(username, id)).resolves.toHaveProperty('following');
@@ -34,7 +38,7 @@ describe('ProfileService', () => {
       const id = 123;
 
       // When
-      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaUserMock.findUnique.mockResolvedValue(null);
 
       // Then
       await expect(getProfile(username, id)).rejects.toMatchObject({
@@ -75,8 +79,8 @@ describe('ProfileService', () => {
       };
 
       // When
-      prismaMock.user.findUnique.mockResolvedValue(mockedAuthUser);
-      prismaMock.user.update.mockResolvedValue(mockedResponse);
+      prismaUserMock.findUnique.mockResolvedValue(mockedAuthUser);
+      prismaUserMock.update.mockResolvedValue(mockedResponse);
 
       // Then
       await expect(followUser(usernamePayload, id)).resolves.toHaveProperty('following');
@@ -88,7 +92,7 @@ describe('ProfileService', () => {
       const id = 123;
 
       // When
-      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaUserMock.findUnique.mockResolvedValue(null);
 
       // Then
       await expect(followUser(usernamePayload, id)).rejects.toThrowError();
@@ -126,8 +130,8 @@ describe('ProfileService', () => {
       };
 
       // When
-      prismaMock.user.findUnique.mockResolvedValue(mockedAuthUser);
-      prismaMock.user.update.mockResolvedValue(mockedResponse);
+      prismaUserMock.findUnique.mockResolvedValue(mockedAuthUser);
+      prismaUserMock.update.mockResolvedValue(mockedResponse);
 
       // Then
       await expect(unfollowUser(usernamePayload, id)).resolves.toHaveProperty('following');
@@ -139,7 +143,7 @@ describe('ProfileService', () => {
       const id = 123;
 
       // When
-      prismaMock.user.findUnique.mockResolvedValue(null);
+      prismaUserMock.findUnique.mockResolvedValue(null);
 
       // Then
       await expect(unfollowUser(usernamePayload, id)).rejects.toThrowError();

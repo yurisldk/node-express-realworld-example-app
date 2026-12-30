@@ -11,7 +11,6 @@ permissions:
 
 env:
   IMAGE_NAME: realworld-api
-  NX_DAEMON: 'false'
 
 jobs:
   validate:
@@ -50,14 +49,23 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: yarn
 
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: yarn install --frozen-lockfile --ignore-scripts
 
       - name: Generate Prisma client
-        run: npx prisma generate
+        run: yarn prisma:generate
+
+      - name: Typecheck
+        run: yarn typecheck
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Run tests
+        run: yarn test
 
       - name: Build application
         run: yarn build

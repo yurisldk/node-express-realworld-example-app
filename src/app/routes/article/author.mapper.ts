@@ -1,11 +1,16 @@
-import { User } from '../auth/user.model';
+type AuthorInput = {
+  username: string;
+  bio: string | null;
+  image: string | null;
+  followedBy: Array<{ id: number }>;
+};
 
-const authorMapper = (author: any, id?: number) => ({
+const authorMapper = (author: AuthorInput, id?: number) => ({
   username: author.username,
   bio: author.bio,
   image: author.image,
   following: id
-    ? author?.followedBy.some((followingUser: Partial<User>) => followingUser.id === id)
+    ? author.followedBy.some((followingUser) => followingUser.id === id)
     : false,
 });
 

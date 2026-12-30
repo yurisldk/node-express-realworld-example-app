@@ -87,7 +87,7 @@ router.post('/articles', auth.required, async (req: Request, res: Response, next
 router.get(
   '/articles/:slug',
   auth.optional,
-  async (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request<{ slug: string }>, res: Response, next: NextFunction) => {
     try {
       const article = await getArticle(req.params.slug, req.auth?.user?.id);
       res.json({ article });
@@ -110,7 +110,7 @@ router.get(
 router.put(
   '/articles/:slug',
   auth.required,
-  async (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request<{ slug: string }>, res: Response, next: NextFunction) => {
     try {
       const article = await updateArticle(req.body.article, req.params.slug, req.auth?.user?.id);
       res.json({ article });
@@ -129,7 +129,7 @@ router.put(
 router.delete(
   '/articles/:slug',
   auth.required,
-  async (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request<{ slug: string }>, res: Response, next: NextFunction) => {
     try {
       await deleteArticle(req.params.slug, req.auth?.user!.id);
       res.sendStatus(204);
@@ -149,7 +149,7 @@ router.delete(
 router.get(
   '/articles/:slug/comments',
   auth.optional,
-  async (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request<{ slug: string }>, res: Response, next: NextFunction) => {
     try {
       const comments = await getCommentsByArticle(req.params.slug, req.auth?.user?.id);
       res.json({ comments });
@@ -170,7 +170,7 @@ router.get(
 router.post(
   '/articles/:slug/comments',
   auth.required,
-  async (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request<{ slug: string }>, res: Response, next: NextFunction) => {
     try {
       const comment = await addComment(req.body.comment.body, req.params.slug, req.auth?.user?.id);
       res.json({ comment });
@@ -190,7 +190,7 @@ router.post(
 router.delete(
   '/articles/:slug/comments/:id',
   auth.required,
-  async (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request<{ slug: string; id: string }>, res: Response, next: NextFunction) => {
     try {
       await deleteComment(Number(req.params.id), req.auth?.user?.id);
       res.status(200).json({});
@@ -210,7 +210,7 @@ router.delete(
 router.post(
   '/articles/:slug/favorite',
   auth.required,
-  async (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request<{ slug: string }>, res: Response, next: NextFunction) => {
     try {
       const article = await favoriteArticle(req.params.slug, req.auth?.user?.id);
       res.json({ article });
@@ -230,7 +230,7 @@ router.post(
 router.delete(
   '/articles/:slug/favorite',
   auth.required,
-  async (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request<{ slug: string }>, res: Response, next: NextFunction) => {
     try {
       const article = await unfavoriteArticle(req.params.slug, req.auth?.user?.id);
       res.json({ article });

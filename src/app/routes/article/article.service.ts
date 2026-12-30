@@ -5,8 +5,30 @@ import profileMapper from '../profile/profile.utils';
 import articleMapper from './article.mapper';
 import { Tag } from '../tag/tag.model';
 
-const buildFindAllQuery = (query: any, id: number | undefined) => {
-  const queries: any = [];
+type ArticleListQuery = {
+  author?: unknown;
+  tag?: unknown;
+  favorited?: unknown;
+  offset?: unknown;
+  limit?: unknown;
+};
+
+type CreateArticleInput = {
+  title?: string;
+  description?: string;
+  body?: string;
+  tagList?: string[];
+};
+
+type UpdateArticleInput = {
+  title?: string;
+  description?: string;
+  body?: string;
+  tagList?: string[];
+};
+
+const buildFindAllQuery = (query: ArticleListQuery, id: number | undefined) => {
+  const queries: Array<Record<string, unknown>> = [];
   const orAuthorQuery = [];
   const andAuthorQuery = [];
 
@@ -66,7 +88,7 @@ const buildFindAllQuery = (query: any, id: number | undefined) => {
   return queries;
 };
 
-export const getArticles = async (query: any, id?: number) => {
+export const getArticles = async (query: ArticleListQuery, id?: number) => {
   const andQueries = buildFindAllQuery(query, id);
   const articlesCount = await prisma.article.count({
     where: {
@@ -105,7 +127,7 @@ export const getArticles = async (query: any, id?: number) => {
   });
 
   return {
-    articles: articles.map((article: any) => articleMapper(article, id)),
+    articles: articles.map((article) => articleMapper(article, id)),
     articlesCount,
   };
 };
@@ -154,12 +176,12 @@ export const getFeed = async (offset: number, limit: number, id: number) => {
   });
 
   return {
-    articles: articles.map((article: any) => articleMapper(article, id)),
+    articles: articles.map((article) => articleMapper(article, id)),
     articlesCount,
   };
 };
 
-export const createArticle = async (article: any, id: number) => {
+export const createArticle = async (article: CreateArticleInput, id: number) => {
   const { title, description, body, tagList } = article;
   const tags = Array.isArray(tagList) ? tagList : [];
 
@@ -191,8 +213,8 @@ export const createArticle = async (article: any, id: number) => {
   }
 
   const {
-    authorId,
-    id: articleId,
+    authorId: _authorId,
+    id: _articleId,
     ...createdArticle
   } = await prisma.article.create({
     data: {
@@ -286,7 +308,7 @@ const disconnectArticlesTags = async (slug: string) => {
   });
 };
 
-export const updateArticle = async (article: any, slug: string, id: number) => {
+export const updateArticle = async (article: UpdateArticleInput, slug: string, id: number) => {
   let newSlug = null;
 
   const existingArticle = await await prisma.article.findFirst({
@@ -457,13 +479,13 @@ export const getCommentsByArticle = async (slug: string, id?: number) => {
     },
   });
 
-  const result = comments?.comments.map((comment: any) => ({
+  const result = comments?.comments.map((comment) => ({
     ...comment,
     author: {
       username: comment.author.username,
       bio: comment.author.bio,
       image: comment.author.image,
-      following: comment.author.followedBy.some((follow: any) => follow.id === id),
+      following: comment.author.followedBy.some((follow) => follow.id === id),
     },
   }));
 
@@ -519,7 +541,7 @@ export const addComment = async (body: string, slug: string, id: number) => {
       username: comment.author.username,
       bio: comment.author.bio,
       image: comment.author.image,
-      following: comment.author.followedBy.some((follow: any) => follow.id === id),
+      following: comment.author.followedBy.some((follow) => follow.id === id),
     },
   };
 };
@@ -595,7 +617,7 @@ export const favoriteArticle = async (slugPayload: string, id: number) => {
     ...article,
     author: profileMapper(article.author, id),
     tagList: article?.tagList.map((tag: Tag) => tag.name),
-    favorited: article.favoritedBy.some((favorited: any) => favorited.id === id),
+    favorited: article.favoritedBy.some((favorited) => favorited.id === id),
     favoritesCount: _count?.favoritedBy,
   };
 
@@ -641,7 +663,7 @@ export const unfavoriteArticle = async (slugPayload: string, id: number) => {
     ...article,
     author: profileMapper(article.author, id),
     tagList: article?.tagList.map((tag: Tag) => tag.name),
-    favorited: article.favoritedBy.some((favorited: any) => favorited.id === id),
+    favorited: article.favoritedBy.some((favorited) => favorited.id === id),
     favoritesCount: _count?.favoritedBy,
   };
 

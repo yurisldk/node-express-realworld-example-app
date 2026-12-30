@@ -14,7 +14,7 @@ const router = Router();
 router.get(
   '/profiles/:username',
   auth.optional,
-  async (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request<{ username: string }>, res: Response, next: NextFunction) => {
     try {
       const profile = await getProfile(req.params.username, req.auth?.user?.id);
       res.json({ profile });
@@ -34,7 +34,7 @@ router.get(
 router.post(
   '/profiles/:username/follow',
   auth.required,
-  async (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request<{ username: string }>, res: Response, next: NextFunction) => {
     try {
       const profile = await followUser(req.params?.username, req.auth?.user?.id);
       res.json({ profile });
@@ -54,7 +54,7 @@ router.post(
 router.delete(
   '/profiles/:username/follow',
   auth.required,
-  async (req: Request, res: Response, next: NextFunction) => {
+  async (req: Request<{ username: string }>, res: Response, next: NextFunction) => {
     try {
       const profile = await unfollowUser(req.params.username, req.auth?.user?.id);
       res.json({ profile });

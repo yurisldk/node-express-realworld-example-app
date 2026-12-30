@@ -8,12 +8,12 @@ A full-featured backend implementation of the RealWorld API specification using 
 
 ## Technologies
 
-- Node.js, Express
+- Node.js 22, Express 5
 - TypeScript
-- Prisma ORM
+- Prisma ORM 7
 - PostgreSQL
-- Nx
 - Jest (unit/e2e tests)
+- ESLint 9, Prettier
 - Docker, Docker Compose
 
 ## Directory Structure
@@ -78,7 +78,7 @@ docker run --rm -p 30401:80 ghcr.io/yurisldk/realworld:latest
 yarn validate
 ```
 
-Runs Prisma client generation, TypeScript typecheck, unit tests, and production build.
+Runs Prisma client generation, TypeScript typecheck, ESLint, unit tests, and production build.
 
 ## Deployment
 

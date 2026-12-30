@@ -1,17 +1,15 @@
-FROM node:20-alpine AS builder
+FROM node:22-alpine AS builder
 
 WORKDIR /app
 
 COPY package.json yarn.lock ./
 RUN yarn install --frozen-lockfile --ignore-scripts
 
-RUN apk add --no-cache openssl
-
-COPY tsconfig.app.json tsconfig.json tsconfig.spec.json nx.json project.json ./
+COPY prisma.config.ts tsconfig.json tsconfig.app.json tsconfig.build.json ./
 COPY src ./src
-RUN ./node_modules/.bin/prisma generate && yarn build api
+RUN ./node_modules/.bin/prisma generate && yarn build
 
-FROM node:20-alpine
+FROM node:22-alpine
 WORKDIR /app
 
 RUN apk add --no-cache openssl && \
@@ -19,7 +17,7 @@ RUN apk add --no-cache openssl && \
     adduser --system -G api api
 
 COPY --from=builder /app/node_modules ./node_modules
-COPY --from=builder /app/package.json /app/yarn.lock ./
+COPY --from=builder /app/package.json /app/yarn.lock /app/prisma.config.ts ./
 COPY --from=builder /app/dist/api ./api
 COPY --from=builder /app/src/prisma ./src/prisma
 

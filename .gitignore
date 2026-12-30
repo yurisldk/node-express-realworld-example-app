@@ -40,6 +40,9 @@ Thumbs.db
 
 .nx/cache
 
+# Generated Prisma client
+src/prisma/generated
+
 # Local env overrides
 .env
 

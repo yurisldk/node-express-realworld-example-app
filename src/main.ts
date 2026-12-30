@@ -1,6 +1,6 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import * as bodyParser from 'body-parser';
 import routes from './app/routes/routes';
 import { errorHandler } from './app/middleware/error-handler';
 import { seedDatabaseIfEmpty } from './app/routes/test/test.service';
@@ -40,8 +40,8 @@ app.use((req, res, next) => {
 });
 
 app.use(cors());
-app.use(bodyParser.json());
-app.use(bodyParser.urlencoded({ extended: true }));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 app.use(routes);
 
 // Serves images
