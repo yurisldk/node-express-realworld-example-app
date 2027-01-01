@@ -1,5 +1,27 @@
 # Versions
 
+## 3.0.0 (2027-01-02)
+
+### ⚠️ Breaking Changes
+
+- Aligned the HTTP contract with the official `realworld-apps/realworld` OpenAPI and Hurl API specifications
+- Removed `id` from `User` responses (`createUser`, `getCurrentUser`, `updateUser`) and `body` from article list responses (`GET /api/articles`, `GET /api/articles/feed`)
+- Changed default `User.image` to `null` (`alter_user_image_default_null` migration) and normalized empty `bio`/`image` strings in `PUT /api/user` to `null`
+- Updated status codes and error keys: `401` (`errors.credentials`) on invalid login, `409` (`errors.username`/`errors.email`) on duplicate registration, `201` on comment creation, `401` (`errors.token`) on missing/invalid auth, and resource-specific keys on `403`/`404`
+- Enforced email format validation (`422`) and NIST 800-63B password rules (minimum 8 characters, no trimming of valid passwords)
+
+### 🚀 Features
+
+- Added the official `realworld-apps/realworld` Hurl API conformance suite (13/13) to CI alongside unit and E2E suites
+- Allowed duplicate article titles with unique generated slugs, sorted `tagList` alphabetically, set default `limit=20`, and made `GET /api/tags` public without the 10-tag cap
+- Added Markdown formatting (headings, lists, blockquotes, inline code, code blocks) to demo seed articles in `src/prisma/seed.ts`
+- Documented `realworld-apps/realworld` as the API contract source of truth in `AGENTS.md`
+
+### 🐛 Bug Fixes
+
+- Verified article existence before comment lookup in `DELETE /api/articles/:slug/comments/:id` (`404` `article` vs `comment`)
+- Added Dependabot configuration and resolved transitive security advisories (`mysql2`, `picomatch`, `flatted`, `js-yaml`)
+
 ## 2.0.0 (2026-12-31)
 
 ### ⚠️ Breaking Changes
