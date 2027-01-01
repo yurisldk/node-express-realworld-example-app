@@ -7,7 +7,7 @@ const prismaTagMock = prismaMock.tag as unknown as {
 
 describe('TagService', () => {
   describe('getTags', () => {
-    test('returns top 10 tags with at least one article ordered by popularity then name', async () => {
+    test('returns all tags with at least one article ordered by popularity then name', async () => {
       prismaTagMock.findMany.mockResolvedValue([
         { name: 'react' },
         { name: 'typescript' },
@@ -33,7 +33,6 @@ describe('TagService', () => {
             name: 'asc',
           },
         ],
-        take: 10,
       });
     });
   });

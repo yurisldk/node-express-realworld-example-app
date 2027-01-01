@@ -28,6 +28,7 @@ services:
       TEST_UTILS_TOKEN: ${TEST_UTILS_TOKEN:-foo.bar.baz}
       MIN_REQUEST_DELAY_MS: ${MIN_REQUEST_DELAY_MS:-0}
       MAX_REQUEST_DELAY_MS: ${MAX_REQUEST_DELAY_MS:-0}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-300}
     depends_on:
       db:
         condition: service_healthy

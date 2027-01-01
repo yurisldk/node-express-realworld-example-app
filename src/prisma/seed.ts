@@ -10,20 +10,33 @@ import {
 
 const DEMO_PASSWORD = 'demo1234';
 
+async function createSeedUser(input: {
+  email: string;
+  username: string;
+  password: string;
+  bio: string;
+}): Promise<{ id: number; username: string }> {
+  await createUser(input);
+  return prisma.user.findUniqueOrThrow({
+    where: { username: input.username },
+    select: { id: true, username: true },
+  });
+}
+
 export async function seedDemoData(): Promise<void> {
-  const demo = await createUser({
+  const demo = await createSeedUser({
     email: 'demo@example.com',
     username: 'demo',
     password: DEMO_PASSWORD,
     bio: 'Exploring RealWorld Conduit built with React and Express.',
   });
-  const alice = await createUser({
+  const alice = await createSeedUser({
     email: 'alice@example.com',
     username: 'alice',
     password: DEMO_PASSWORD,
     bio: 'Frontend engineer writing about React, TypeScript, and architecture.',
   });
-  const bob = await createUser({
+  const bob = await createSeedUser({
     email: 'bob@example.com',
     username: 'bob',
     password: DEMO_PASSWORD,

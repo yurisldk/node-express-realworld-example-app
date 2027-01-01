@@ -1,8 +1,9 @@
+import { randomBytes } from 'crypto';
 import slugify from 'slugify';
 import prisma from '../../../prisma/prisma-client';
 import HttpException from '../../models/http-exception.model';
 import { isPrismaError, isRecord } from '../../utils/prisma-error';
-import articleMapper from './article.mapper';
+import articleMapper, { articlePreviewMapper } from './article.mapper';
 
 type ArticleListQuery = {
   author?: unknown;
@@ -27,13 +28,17 @@ type UpdateArticleInput = {
 };
 
 const MAX_INT32 = 2147483647;
-const DEFAULT_LIMIT = 10;
+const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 100;
+const MAX_SLUG_ATTEMPTS = 5;
 
 const articleInclude = {
   tagList: {
     select: {
       name: true,
+    },
+    orderBy: {
+      name: 'asc' as const,
     },
   },
   author: {
@@ -152,10 +157,11 @@ const normalizeTagList = (tagList: unknown): string[] | undefined => {
   return normalized;
 };
 
-const buildArticleSlug = (title: string, authorId: number): string => {
-  const slugBase = slugify(title);
+const buildArticleSlug = (title: string): string => {
+  const slugBase = slugify(title, { lower: true, strict: true });
   const safeBase = slugBase || Buffer.from(title).toString('hex').slice(0, 12);
-  return `${safeBase}-${authorId}`;
+  const suffix = randomBytes(4).toString('hex');
+  return `${safeBase}-${suffix}`;
 };
 
 const buildFindAllQuery = (query: ArticleListQuery) => {
@@ -216,7 +222,7 @@ export const getArticles = async (query: ArticleListQuery, id?: number) => {
   });
 
   return {
-    articles: articles.map((article) => articleMapper(article, id)),
+    articles: articles.map((article) => articlePreviewMapper(article, id)),
     articlesCount,
   };
 };
@@ -241,7 +247,7 @@ export const getFeed = async (offset: unknown, limit: unknown, id: number) => {
   });
 
   return {
-    articles: articles.map((article) => articleMapper(article, id)),
+    articles: articles.map((article) => articlePreviewMapper(article, id)),
     articlesCount,
   };
 };
@@ -259,56 +265,48 @@ export const createArticle = async (article: CreateArticleInput, id: number) => 
   const body = readRequiredTrimmedString(article.body, 'body');
   const tags = normalizeTagList(article.tagList) ?? [];
 
-  const slug = buildArticleSlug(title, id);
+  for (let attempt = 0; attempt < MAX_SLUG_ATTEMPTS; attempt += 1) {
+    const slug = buildArticleSlug(title);
 
-  const existingTitle = await prisma.article.findUnique({
-    where: {
-      slug,
-    },
-    select: {
-      slug: true,
-    },
-  });
-
-  if (existingTitle) {
-    throw new HttpException(422, { errors: { title: ['must be unique'] } });
-  }
-
-  let createdArticle;
-  try {
-    createdArticle = await prisma.article.create({
-      data: {
-        title,
-        description,
-        body,
-        slug,
-        tagList: {
-          connectOrCreate: tags.map((tag: string) => ({
-            create: { name: tag },
-            where: { name: tag },
-          })),
-        },
-        author: {
-          connect: {
-            id,
+    try {
+      const createdArticle = await prisma.article.create({
+        data: {
+          title,
+          description,
+          body,
+          slug,
+          tagList: {
+            connectOrCreate: tags.map((tag: string) => ({
+              create: { name: tag },
+              where: { name: tag },
+            })),
+          },
+          author: {
+            connect: {
+              id,
+            },
           },
         },
-      },
-      include: articleInclude,
-    });
-  } catch (error) {
-    if (isPrismaError(error, 'P2002')) {
-      throw new HttpException(422, { errors: { title: ['must be unique'] } });
-    }
-    if (isPrismaError(error, 'P2025')) {
-      throw new HttpException(401, {
-        errors: { body: ['missing authorization credentials'] },
+        include: articleInclude,
       });
+
+      return articleMapper(createdArticle, id);
+    } catch (error) {
+      if (isPrismaError(error, 'P2002') && attempt < MAX_SLUG_ATTEMPTS - 1) {
+        continue;
+      }
+      if (isPrismaError(error, 'P2025')) {
+        throw new HttpException(401, {
+          errors: { token: ['is missing'] },
+        });
+      }
+      throw error;
     }
-    throw error;
   }
 
-  return articleMapper(createdArticle, id);
+  throw new HttpException(500, {
+    errors: { body: ['Failed to generate unique article slug'] },
+  });
 };
 
 export const getArticle = async (slug: string, id?: number) => {
@@ -340,6 +338,8 @@ export const updateArticle = async (
       slug,
     },
     select: {
+      title: true,
+      updatedAt: true,
       author: {
         select: {
           id: true,
@@ -355,7 +355,7 @@ export const updateArticle = async (
 
   if (existingArticle.author.id !== id) {
     throw new HttpException(403, {
-      errors: { body: ['You are not authorized to update this article'] },
+      errors: { article: ['forbidden'] },
     });
   }
 
@@ -373,60 +373,58 @@ export const updateArticle = async (
       : undefined;
   const normalizedTags = normalizeTagList(article.tagList);
 
-  let newSlug: string | null = null;
-  if (title !== undefined) {
-    newSlug = buildArticleSlug(title, id);
+  const shouldRegenerateSlug =
+    title !== undefined && title !== existingArticle.title;
+  const now = new Date();
+  const nextUpdatedAt =
+    existingArticle.updatedAt instanceof Date &&
+    now.getTime() <= existingArticle.updatedAt.getTime()
+      ? new Date(existingArticle.updatedAt.getTime() + 1)
+      : now;
 
-    if (newSlug !== slug) {
-      const existingTitle = await prisma.article.findFirst({
+  const maxAttempts = shouldRegenerateSlug ? MAX_SLUG_ATTEMPTS : 1;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    const newSlug = shouldRegenerateSlug ? buildArticleSlug(title) : undefined;
+
+    try {
+      const updatedArticle = await prisma.article.update({
         where: {
-          slug: newSlug,
+          slug,
         },
-        select: {
-          slug: true,
+        data: {
+          ...(title !== undefined ? { title } : {}),
+          ...(body !== undefined ? { body } : {}),
+          ...(description !== undefined ? { description } : {}),
+          ...(newSlug ? { slug: newSlug } : {}),
+          updatedAt: nextUpdatedAt,
+          ...(normalizedTags !== undefined
+            ? {
+                tagList: {
+                  set: [],
+                  connectOrCreate: normalizedTags.map((tag: string) => ({
+                    create: { name: tag },
+                    where: { name: tag },
+                  })),
+                },
+              }
+            : {}),
         },
+        include: articleInclude,
       });
 
-      if (existingTitle) {
-        throw new HttpException(422, { errors: { title: ['must be unique'] } });
+      return articleMapper(updatedArticle, id);
+    } catch (error) {
+      if (isPrismaError(error, 'P2002') && attempt < maxAttempts - 1) {
+        continue;
       }
+      throw error;
     }
   }
 
-  let updatedArticle;
-  try {
-    updatedArticle = await prisma.article.update({
-      where: {
-        slug,
-      },
-      data: {
-        ...(title !== undefined ? { title } : {}),
-        ...(body !== undefined ? { body } : {}),
-        ...(description !== undefined ? { description } : {}),
-        ...(newSlug ? { slug: newSlug } : {}),
-        updatedAt: new Date(),
-        ...(normalizedTags !== undefined
-          ? {
-              tagList: {
-                set: [],
-                connectOrCreate: normalizedTags.map((tag: string) => ({
-                  create: { name: tag },
-                  where: { name: tag },
-                })),
-              },
-            }
-          : {}),
-      },
-      include: articleInclude,
-    });
-  } catch (error) {
-    if (isPrismaError(error, 'P2002')) {
-      throw new HttpException(422, { errors: { title: ['must be unique'] } });
-    }
-    throw error;
-  }
-
-  return articleMapper(updatedArticle, id);
+  throw new HttpException(500, {
+    errors: { body: ['Failed to generate unique article slug'] },
+  });
 };
 
 export const deleteArticle = async (slug: string, id: number) => {
@@ -450,7 +448,7 @@ export const deleteArticle = async (slug: string, id: number) => {
 
   if (existingArticle.author.id !== id) {
     throw new HttpException(403, {
-      errors: { body: ['You are not authorized to delete this article'] },
+      errors: { article: ['forbidden'] },
     });
   }
 
@@ -558,7 +556,7 @@ export const addComment = async (body: unknown, slug: string, id: number) => {
   } catch (error) {
     if (isPrismaError(error, 'P2025')) {
       throw new HttpException(401, {
-        errors: { body: ['missing authorization credentials'] },
+        errors: { token: ['is missing'] },
       });
     }
     throw error;
@@ -583,6 +581,24 @@ export const deleteComment = async (
   userId: number,
   slug?: string
 ) => {
+  let articleId: number | undefined;
+  if (slug !== undefined) {
+    const article = await prisma.article.findUnique({
+      where: {
+        slug,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!article) {
+      throw new HttpException(404, { errors: { article: ['not found'] } });
+    }
+
+    articleId = article.id;
+  }
+
   const commentId = parsePositiveInt32Id(id);
   if (commentId === undefined) {
     throw new HttpException(404, { errors: { comment: ['not found'] } });
@@ -591,7 +607,7 @@ export const deleteComment = async (
   const comment = await prisma.comment.findFirst({
     where: {
       id: commentId,
-      ...(slug !== undefined ? { article: { slug } } : {}),
+      ...(articleId !== undefined ? { articleId } : {}),
     },
     select: {
       author: {
@@ -609,7 +625,7 @@ export const deleteComment = async (
 
   if (comment.author.id !== userId) {
     throw new HttpException(403, {
-      errors: { body: ['You are not authorized to delete this comment'] },
+      errors: { comment: ['forbidden'] },
     });
   }
 
@@ -648,7 +664,7 @@ const ensureFavoriteTargetsExist = async (
 
   if (!actor) {
     throw new HttpException(401, {
-      errors: { body: ['missing authorization credentials'] },
+      errors: { token: ['is missing'] },
     });
   }
 };

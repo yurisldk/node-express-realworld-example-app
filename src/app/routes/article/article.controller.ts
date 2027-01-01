@@ -173,7 +173,7 @@ router.post(
   async (req: Request<{ slug: string }>, res: Response, next: NextFunction) => {
     try {
       const comment = await addComment(req.body?.comment?.body, req.params.slug, getAuthUserId(req));
-      res.json({ comment });
+      res.status(201).json({ comment });
     } catch (error) {
       next(error);
     }

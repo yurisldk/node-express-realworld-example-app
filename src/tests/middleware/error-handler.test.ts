@@ -48,7 +48,7 @@ describe('errorHandler', () => {
 
     expect(status).toHaveBeenCalledWith(401);
     expect(json).toHaveBeenCalledWith({
-      errors: { body: ['missing authorization credentials'] },
+      errors: { token: ['is missing'] },
     });
   });
 

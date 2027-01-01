@@ -17,17 +17,24 @@ type ArticleMapperInput = {
   };
 };
 
-const articleMapper = (article: ArticleMapperInput, id?: number) => ({
+export const articlePreviewMapper = (
+  article: Omit<ArticleMapperInput, 'body'>,
+  id?: number
+) => ({
   slug: article.slug,
   title: article.title,
   description: article.description,
-  body: article.body,
   tagList: article.tagList.map((tag) => tag.name),
   createdAt: article.createdAt,
   updatedAt: article.updatedAt,
   favorited: article.favoritedBy.some((item) => item.id === id),
   favoritesCount: article.favoritedBy.length,
   author: authorMapper(article.author, id),
+});
+
+const articleMapper = (article: ArticleMapperInput, id?: number) => ({
+  ...articlePreviewMapper(article, id),
+  body: article.body,
 });
 
 export default articleMapper;

@@ -21,7 +21,7 @@ export const getAuthUserId = (req: Request): number => {
   const userId = req.auth?.user?.id;
   if (typeof userId !== 'number' || !Number.isInteger(userId) || userId <= 0) {
     throw new HttpException(401, {
-      errors: { body: ['missing authorization credentials'] },
+      errors: { token: ['is missing'] },
     });
   }
 
