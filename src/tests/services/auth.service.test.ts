@@ -106,7 +106,16 @@ describe('AuthService', () => {
       });
     });
 
-    test.each(['not-an-email', 'alice@', '@example.com', 'a b@example.com'])(
+    test.each([
+      'not-an-email',
+      'alice@',
+      '@example.com',
+      'a b@example.com',
+      'alice@@example.com',
+      'alice@.com',
+      'alice@example.',
+      'alice@example..com',
+    ])(
       'rejects malformed email %p with 422',
       async (email) => {
         await expect(

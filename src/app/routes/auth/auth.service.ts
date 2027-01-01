@@ -15,8 +15,28 @@ type CheckUserUniquenessParams = {
   statusCode: number;
 };
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const MAX_EMAIL_LENGTH = 254;
 const MIN_PASSWORD_LENGTH = 8;
+
+const isValidEmail = (email: string): boolean => {
+  if (email.length > MAX_EMAIL_LENGTH || /\s/.test(email)) {
+    return false;
+  }
+
+  const atIndex = email.indexOf('@');
+  if (atIndex <= 0 || atIndex !== email.lastIndexOf('@')) {
+    return false;
+  }
+
+  const domain = email.slice(atIndex + 1);
+  const dotIndex = domain.indexOf('.');
+  return (
+    dotIndex > 0 &&
+    dotIndex < domain.length - 1 &&
+    !domain.includes('..') &&
+    !domain.endsWith('.')
+  );
+};
 
 const readRequiredTrimmedString = (value: unknown, field: string): string => {
   if (typeof value !== 'string' || value.trim() === '') {
@@ -29,7 +49,7 @@ const readRequiredTrimmedString = (value: unknown, field: string): string => {
 const readRequiredEmail = (value: unknown, field: string): string => {
   const email = readRequiredTrimmedString(value, field);
 
-  if (!EMAIL_REGEX.test(email)) {
+  if (!isValidEmail(email)) {
     throw new HttpException(422, { errors: { [field]: ['is invalid'] } });
   }
 
