@@ -56,7 +56,8 @@ describe('Articles, Comments, Profiles, Feeds, and Tags API E2E', () => {
       },
       { headers: authHeaders(alice.token) }
     );
-    expect(dupTitle.status).toBe(422);
+    expect(dupTitle.status).toBe(201);
+    expect(dupTitle.data.article.slug).not.toBe(slug);
 
     const partialUpdate = await api.put(
       `/api/articles/${slug}`,
@@ -81,6 +82,9 @@ describe('Articles, Comments, Profiles, Feeds, and Tags API E2E', () => {
       { headers: authHeaders(bob.token) }
     );
     expect(forbiddenUpdate.status).toBe(403);
+    expect(forbiddenUpdate.data).toEqual({
+      errors: { article: ['forbidden'] },
+    });
 
     const fav = await api.post(
       `/api/articles/${slug}/favorite`,
@@ -113,6 +117,9 @@ describe('Articles, Comments, Profiles, Feeds, and Tags API E2E', () => {
       headers: authHeaders(bob.token),
     });
     expect(forbiddenDelete.status).toBe(403);
+    expect(forbiddenDelete.data).toEqual({
+      errors: { article: ['forbidden'] },
+    });
 
     const deleted = await api.delete(`/api/articles/${slug}`, {
       headers: authHeaders(alice.token),
@@ -170,7 +177,7 @@ describe('Articles, Comments, Profiles, Feeds, and Tags API E2E', () => {
       { comment: { body: 'Great post!' } },
       { headers: authHeaders(bob.token) }
     );
-    expect(createdComment.status).toBe(200);
+    expect(createdComment.status).toBe(201);
     const commentId = createdComment.data.comment.id as number;
 
     const guestComments = await api.get(`/api/articles/${slug1}/comments`);
@@ -178,23 +185,41 @@ describe('Articles, Comments, Profiles, Feeds, and Tags API E2E', () => {
     expect(guestComments.data.comments).toHaveLength(1);
     expect(guestComments.data.comments[0].body).toBe('Great post!');
 
+    const missingArticleCommentDelete = await api.delete(
+      `/api/articles/missing-slug/comments/${commentId}`,
+      { headers: authHeaders(bob.token) }
+    );
+    expect(missingArticleCommentDelete.status).toBe(404);
+    expect(missingArticleCommentDelete.data).toEqual({
+      errors: { article: ['not found'] },
+    });
+
     const badIdDelete = await api.delete(
       `/api/articles/${slug1}/comments/not-a-number`,
       { headers: authHeaders(bob.token) }
     );
     expect(badIdDelete.status).toBe(404);
+    expect(badIdDelete.data).toEqual({
+      errors: { comment: ['not found'] },
+    });
 
     const wrongSlugDelete = await api.delete(
       `/api/articles/${slug2}/comments/${commentId}`,
       { headers: authHeaders(bob.token) }
     );
     expect(wrongSlugDelete.status).toBe(404);
+    expect(wrongSlugDelete.data).toEqual({
+      errors: { comment: ['not found'] },
+    });
 
     const forbiddenDelete = await api.delete(
       `/api/articles/${slug1}/comments/${commentId}`,
       { headers: authHeaders(alice.token) }
     );
     expect(forbiddenDelete.status).toBe(403);
+    expect(forbiddenDelete.data).toEqual({
+      errors: { comment: ['forbidden'] },
+    });
 
     const deletedComment = await api.delete(
       `/api/articles/${slug1}/comments/${commentId}`,
@@ -233,8 +258,11 @@ describe('Articles, Comments, Profiles, Feeds, and Tags API E2E', () => {
     expect(guestArticles.status).toBe(200);
     expect(guestArticles.data.articlesCount).toBe(1);
     expect(guestArticles.data.articles[0].title).toBe('Public Post');
+    expect(guestArticles.data.articles[0]).not.toHaveProperty('body');
 
-    const guestTags = await api.get('/api/tags');
+    const guestTags = await api.get('/api/tags', {
+      headers: authHeaders('invalid-token'),
+    });
     expect(guestTags.status).toBe(200);
     expect(guestTags.data.tags).toContain('public-tag');
 
@@ -273,6 +301,7 @@ describe('Articles, Comments, Profiles, Feeds, and Tags API E2E', () => {
     });
     expect(populatedFeed.status).toBe(200);
     expect(populatedFeed.data.articlesCount).toBe(1);
+    expect(populatedFeed.data.articles[0]).not.toHaveProperty('body');
 
     const unfollowed = await api.delete('/api/profiles/alice/follow', {
       headers: authHeaders(bob.token),
@@ -281,7 +310,7 @@ describe('Articles, Comments, Profiles, Feeds, and Tags API E2E', () => {
     expect(unfollowed.data.profile.following).toBe(false);
   });
 
-  it('excludes unused tags from /api/tags and preserves explicit empty profile image', async () => {
+  it('excludes unused tags from /api/tags and normalizes empty profile image to null', async () => {
     const author = await registerUser({
       email: 'noimage@example.com',
       username: 'no_image_author',
@@ -317,6 +346,6 @@ describe('Articles, Comments, Profiles, Feeds, and Tags API E2E', () => {
 
     const profileRes = await api.get(`/api/profiles/${author.username}`);
     expect(profileRes.status).toBe(200);
-    expect(profileRes.data.profile.image).toBe('');
+    expect(profileRes.data.profile.image).toBeNull();
   });
 });

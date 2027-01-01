@@ -41,7 +41,7 @@ const ensureFollowTargetsExist = async (
 
   if (!actor) {
     throw new HttpException(401, {
-      errors: { body: ['missing authorization credentials'] },
+      errors: { token: ['is missing'] },
     });
   }
 };

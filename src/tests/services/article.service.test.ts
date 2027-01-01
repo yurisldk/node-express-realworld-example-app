@@ -55,7 +55,7 @@ const makeDbArticle = (overrides: Record<string, unknown> = {}) => ({
 
 describe('ArticleService', () => {
   describe('getArticles', () => {
-    test('returns mapped articles and sanitizes invalid pagination and repeated filters', async () => {
+    test('returns preview articles without body, uses default limit 20, orders tags asc, and sanitizes filters', async () => {
       prismaArticleMock.count.mockResolvedValue(1);
       prismaArticleMock.findMany.mockResolvedValue([makeDbArticle()]);
 
@@ -71,13 +71,23 @@ describe('ArticleService', () => {
 
       expect(result.articlesCount).toBe(1);
       expect(result.articles).toHaveLength(1);
-      expect(result.articles[0]).toMatchObject({
+      expect(result.articles[0]).toEqual({
         slug: 'How-to-train-your-dragon-456',
+        title: 'How to train your dragon',
+        description: 'Ever wonder how?',
+        tagList: ['dragons'],
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
         favorited: true,
         favoritesCount: 1,
-        tagList: ['dragons'],
-        author: { username: 'RealWorld', following: true },
+        author: {
+          username: 'RealWorld',
+          bio: 'bio',
+          image: null,
+          following: true,
+        },
       });
+      expect(result.articles[0]).not.toHaveProperty('body');
       expect(prismaArticleMock.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
@@ -85,12 +95,18 @@ describe('ArticleService', () => {
           },
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
           skip: 0,
-          take: 10,
+          take: 20,
+          include: expect.objectContaining({
+            tagList: {
+              select: { name: true },
+              orderBy: { name: 'asc' },
+            },
+          }),
         })
       );
     });
 
-    test('honors explicit limit=0 without falling back to default 10', async () => {
+    test('honors explicit limit=0 without falling back to default 20', async () => {
       prismaArticleMock.count.mockResolvedValue(5);
       prismaArticleMock.findMany.mockResolvedValue([]);
 
@@ -103,13 +119,14 @@ describe('ArticleService', () => {
   });
 
   describe('getFeed', () => {
-    test('fetches followed authors feed with sanitized offset and limit', async () => {
+    test('fetches followed authors feed without body and with sanitized offset and limit', async () => {
       prismaArticleMock.count.mockResolvedValue(1);
       prismaArticleMock.findMany.mockResolvedValue([makeDbArticle()]);
 
       const result = await getFeed('2', '5', 123);
 
       expect(result.articlesCount).toBe(1);
+      expect(result.articles[0]).not.toHaveProperty('body');
       expect(prismaArticleMock.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { author: { followedBy: { some: { id: 123 } } } },
@@ -119,15 +136,27 @@ describe('ArticleService', () => {
         })
       );
     });
+
+    test('uses default limit 20 when limit is omitted', async () => {
+      prismaArticleMock.count.mockResolvedValue(0);
+      prismaArticleMock.findMany.mockResolvedValue([]);
+
+      await getFeed(undefined, undefined, 123);
+
+      expect(prismaArticleMock.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ skip: 0, take: 20 })
+      );
+    });
   });
 
   describe('createArticle', () => {
-    test('creates article with trimmed fields and deduplicated tags', async () => {
-      prismaArticleMock.findUnique.mockResolvedValue(null);
-      prismaArticleMock.create.mockResolvedValue(
+    test('creates article with trimmed fields, unique slug, and deduplicated tags', async () => {
+      prismaArticleMock.create.mockImplementation(async ({ data }) =>
         makeDbArticle({
-          slug: 'Hello-World-123',
-          title: 'Hello World',
+          slug: data.slug,
+          title: data.title,
+          description: data.description,
+          body: data.body,
           tagList: [{ name: 'react' }, { name: 'ts' }],
           favoritedBy: [],
         })
@@ -143,7 +172,8 @@ describe('ArticleService', () => {
         123
       );
 
-      expect(result.slug).toBe('Hello-World-123');
+      expect(result.slug).toMatch(/^hello-world-[0-9a-f]{8}$/);
+      expect(result.body).toBe('Body');
       expect(result.tagList).toEqual(['react', 'ts']);
       expect(prismaArticleMock.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -151,7 +181,7 @@ describe('ArticleService', () => {
             title: 'Hello World',
             description: 'Desc',
             body: 'Body',
-            slug: 'Hello-World-123',
+            slug: expect.stringMatching(/^hello-world-[0-9a-f]{8}$/),
             tagList: {
               connectOrCreate: [
                 { create: { name: 'react' }, where: { name: 'react' } },
@@ -163,24 +193,40 @@ describe('ArticleService', () => {
       );
     });
 
-    test('generates non-empty slug base when slugify returns empty string', async () => {
-      prismaArticleMock.findUnique.mockResolvedValue(null);
-      prismaArticleMock.create.mockResolvedValue(
-        makeDbArticle({ slug: 'f09f9a80-123', title: '🚀' })
+    test('allows duplicate titles with distinct slugs and retries on slug collision (P2002)', async () => {
+      prismaArticleMock.create
+        .mockRejectedValueOnce({ code: 'P2002' })
+        .mockImplementationOnce(async ({ data }) =>
+          makeDbArticle({ slug: data.slug, title: data.title })
+        )
+        .mockImplementationOnce(async ({ data }) =>
+          makeDbArticle({ slug: data.slug, title: data.title })
+        );
+
+      const first = await createArticle(
+        { title: 'Same Title', description: 'd1', body: 'b1' },
+        123
+      );
+      const second = await createArticle(
+        { title: 'Same Title', description: 'd2', body: 'b2' },
+        123
       );
 
-      await createArticle(
+      expect(prismaArticleMock.create).toHaveBeenCalledTimes(3);
+      expect(first.slug).not.toBe(second.slug);
+    });
+
+    test('generates non-empty slug base when slugify returns empty string', async () => {
+      prismaArticleMock.create.mockImplementation(async ({ data }) =>
+        makeDbArticle({ slug: data.slug, title: '🚀' })
+      );
+
+      const result = await createArticle(
         { title: '🚀', description: 'd', body: 'b' },
         123
       );
 
-      expect(prismaArticleMock.create).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({
-            slug: 'f09f9a80-123',
-          }),
-        })
-      );
+      expect(result.slug).toMatch(/^f09f9a80-[0-9a-f]{8}$/);
     });
 
     test('rejects missing payload, blank fields, and non-string tagList with 422', async () => {
@@ -218,14 +264,13 @@ describe('ArticleService', () => {
     });
 
     test('maps Prisma P2025 (deleted acting user) to 401', async () => {
-      prismaArticleMock.findUnique.mockResolvedValue(null);
       prismaArticleMock.create.mockRejectedValue({ code: 'P2025' });
 
       await expect(
         createArticle({ title: 'T', description: 'd', body: 'b' }, 999)
       ).rejects.toMatchObject({
         errorCode: 401,
-        payload: { errors: { body: ['missing authorization credentials'] } },
+        payload: { errors: { token: ['is missing'] } },
       });
     });
   });
@@ -253,8 +298,10 @@ describe('ArticleService', () => {
       });
     });
 
-    test('throws 403 when updating another user article', async () => {
+    test('throws 403 with article forbidden payload when updating another user article', async () => {
       prismaArticleMock.findFirst.mockResolvedValue({
+        title: 'Original',
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
         author: { id: 999, username: 'other-user' },
       });
 
@@ -263,29 +310,62 @@ describe('ArticleService', () => {
       ).rejects.toMatchObject({
         errorCode: 403,
         payload: {
-          errors: { body: ['You are not authorized to update this article'] },
+          errors: { article: ['forbidden'] },
         },
       });
     });
 
-    test('preserves existing tags when tagList is omitted in partial update', async () => {
+    test('preserves existing tags and slug when updating body or keeping same title, and advances updatedAt', async () => {
+      const futureTimestamp = new Date(Date.now() + 60_000);
       prismaArticleMock.findFirst.mockResolvedValue({
+        title: 'Same Title',
+        updatedAt: futureTimestamp,
         author: { id: 456, username: 'RealWorld' },
       });
       prismaArticleMock.update.mockResolvedValue(
         makeDbArticle({ body: 'Updated body' })
       );
 
-      await updateArticle({ body: 'Updated body' }, 'some-slug', 456);
+      await updateArticle(
+        { title: 'Same Title', body: 'Updated body' },
+        'some-slug',
+        456
+      );
 
       expect(prismaArticleMock.update).toHaveBeenCalledTimes(1);
       const updateData = prismaArticleMock.update.mock.calls[0][0].data;
       expect(updateData).not.toHaveProperty('tagList');
+      expect(updateData).not.toHaveProperty('slug');
       expect(updateData.body).toBe('Updated body');
+      expect((updateData.updatedAt as Date).getTime()).toBeGreaterThan(
+        futureTimestamp.getTime()
+      );
+    });
+
+    test('generates a new unique slug only when title changes', async () => {
+      prismaArticleMock.findFirst.mockResolvedValue({
+        title: 'Old Title',
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+        author: { id: 456, username: 'RealWorld' },
+      });
+      prismaArticleMock.update.mockImplementation(async ({ data }) =>
+        makeDbArticle({ slug: data.slug, title: data.title })
+      );
+
+      const updated = await updateArticle(
+        { title: 'New Title' },
+        'old-title-12345678',
+        456
+      );
+
+      expect(updated.slug).toMatch(/^new-title-[0-9a-f]{8}$/);
+      expect(updated.slug).not.toBe('old-title-12345678');
     });
 
     test('clears all tags atomically when tagList is []', async () => {
       prismaArticleMock.findFirst.mockResolvedValue({
+        title: 'Original',
+        updatedAt: new Date('2026-01-01T00:00:00.000Z'),
         author: { id: 456, username: 'RealWorld' },
       });
       prismaArticleMock.update.mockResolvedValue(
@@ -312,7 +392,7 @@ describe('ArticleService', () => {
       });
     });
 
-    test('throws 403 when deleting another user article', async () => {
+    test('throws 403 with article forbidden payload when deleting another user article', async () => {
       prismaArticleMock.findFirst.mockResolvedValue({
         author: { id: 999, username: 'other-user' },
       });
@@ -320,7 +400,7 @@ describe('ArticleService', () => {
       await expect(deleteArticle('some-slug', 456)).rejects.toMatchObject({
         errorCode: 403,
         payload: {
-          errors: { body: ['You are not authorized to delete this article'] },
+          errors: { article: ['forbidden'] },
         },
       });
       expect(prismaArticleMock.delete).not.toHaveBeenCalled();
@@ -410,10 +490,36 @@ describe('ArticleService', () => {
       });
       expect(prismaCommentMock.create).not.toHaveBeenCalled();
     });
+
+    test('maps Prisma P2025 to 401 token is missing', async () => {
+      prismaArticleMock.findUnique.mockResolvedValue({ id: 10 });
+      prismaCommentMock.create.mockRejectedValue({ code: 'P2025' });
+
+      await expect(
+        addComment('Nice post', 'some-slug', 999)
+      ).rejects.toMatchObject({
+        errorCode: 401,
+        payload: { errors: { token: ['is missing'] } },
+      });
+    });
   });
 
   describe('deleteComment', () => {
-    test('throws 404 without querying Prisma on non-numeric comment id', async () => {
+    test('throws 404 article not found when slug does not exist', async () => {
+      prismaArticleMock.findUnique.mockResolvedValue(null);
+
+      await expect(
+        deleteComment(99999, 456, 'missing-slug')
+      ).rejects.toMatchObject({
+        errorCode: 404,
+        payload: { errors: { article: ['not found'] } },
+      });
+      expect(prismaCommentMock.findFirst).not.toHaveBeenCalled();
+    });
+
+    test('throws 404 comment not found without querying comment table on non-numeric comment id', async () => {
+      prismaArticleMock.findUnique.mockResolvedValue({ id: 10 });
+
       await expect(deleteComment('abc', 456, 'some-slug')).rejects.toMatchObject({
         errorCode: 404,
         payload: { errors: { comment: ['not found'] } },
@@ -421,7 +527,8 @@ describe('ArticleService', () => {
       expect(prismaCommentMock.findFirst).not.toHaveBeenCalled();
     });
 
-    test('throws 404 when comment is not found for the given slug', async () => {
+    test('throws 404 when comment is not found for the existing article', async () => {
+      prismaArticleMock.findUnique.mockResolvedValue({ id: 10 });
       prismaCommentMock.findFirst.mockResolvedValue(null);
 
       await expect(deleteComment(123, 456, 'some-slug')).rejects.toMatchObject({
@@ -429,7 +536,7 @@ describe('ArticleService', () => {
         payload: { errors: { comment: ['not found'] } },
       });
       expect(prismaCommentMock.findFirst).toHaveBeenCalledWith({
-        where: { id: 123, article: { slug: 'some-slug' } },
+        where: { id: 123, articleId: 10 },
         select: {
           author: {
             select: {
@@ -441,7 +548,8 @@ describe('ArticleService', () => {
       });
     });
 
-    test('throws 403 when deleting another user comment', async () => {
+    test('throws 403 with comment forbidden payload when deleting another user comment', async () => {
+      prismaArticleMock.findUnique.mockResolvedValue({ id: 10 });
       prismaCommentMock.findFirst.mockResolvedValue({
         author: { id: 999, username: 'other-user' },
       });
@@ -449,13 +557,14 @@ describe('ArticleService', () => {
       await expect(deleteComment(123, 456, 'some-slug')).rejects.toMatchObject({
         errorCode: 403,
         payload: {
-          errors: { body: ['You are not authorized to delete this comment'] },
+          errors: { comment: ['forbidden'] },
         },
       });
       expect(prismaCommentMock.delete).not.toHaveBeenCalled();
     });
 
     test('deletes own comment', async () => {
+      prismaArticleMock.findUnique.mockResolvedValue({ id: 10 });
       prismaCommentMock.findFirst.mockResolvedValue({
         author: { id: 456, username: 'owner' },
       });
@@ -515,7 +624,7 @@ describe('ArticleService', () => {
 
       await expect(favoriteArticle('some-slug', 999)).rejects.toMatchObject({
         errorCode: 401,
-        payload: { errors: { body: ['missing authorization credentials'] } },
+        payload: { errors: { token: ['is missing'] } },
       });
       expect(prismaArticleMock.update).not.toHaveBeenCalled();
     });

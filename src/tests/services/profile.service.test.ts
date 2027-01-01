@@ -75,7 +75,7 @@ describe('ProfileService', () => {
 
       await expect(followUser('AnotherUser', 999)).rejects.toMatchObject({
         errorCode: 401,
-        payload: { errors: { body: ['missing authorization credentials'] } },
+        payload: { errors: { token: ['is missing'] } },
       });
       expect(prismaUserMock.update).not.toHaveBeenCalled();
     });
@@ -118,7 +118,7 @@ describe('ProfileService', () => {
 
       await expect(unfollowUser('AnotherUser', 999)).rejects.toMatchObject({
         errorCode: 401,
-        payload: { errors: { body: ['missing authorization credentials'] } },
+        payload: { errors: { token: ['is missing'] } },
       });
       expect(prismaUserMock.update).not.toHaveBeenCalled();
     });

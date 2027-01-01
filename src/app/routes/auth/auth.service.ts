@@ -12,6 +12,30 @@ type CheckUserUniquenessParams = {
   email?: string;
   username?: string;
   excludeUserId?: number;
+  statusCode: number;
+};
+
+const MAX_EMAIL_LENGTH = 254;
+const MIN_PASSWORD_LENGTH = 8;
+
+const isValidEmail = (email: string): boolean => {
+  if (email.length > MAX_EMAIL_LENGTH || /\s/.test(email)) {
+    return false;
+  }
+
+  const atIndex = email.indexOf('@');
+  if (atIndex <= 0 || atIndex !== email.lastIndexOf('@')) {
+    return false;
+  }
+
+  const domain = email.slice(atIndex + 1);
+  const dotIndex = domain.indexOf('.');
+  return (
+    dotIndex > 0 &&
+    dotIndex < domain.length - 1 &&
+    !domain.includes('..') &&
+    !domain.endsWith('.')
+  );
 };
 
 const readRequiredTrimmedString = (value: unknown, field: string): string => {
@@ -20,6 +44,37 @@ const readRequiredTrimmedString = (value: unknown, field: string): string => {
   }
 
   return value.trim();
+};
+
+const readRequiredEmail = (value: unknown, field: string): string => {
+  const email = readRequiredTrimmedString(value, field);
+
+  if (!isValidEmail(email)) {
+    throw new HttpException(422, { errors: { [field]: ['is invalid'] } });
+  }
+
+  return email;
+};
+
+const readRequiredPassword = (
+  value: unknown,
+  { enforceMinLength }: { enforceMinLength: boolean }
+): string => {
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new HttpException(422, {
+      errors: { password: ["can't be blank"] },
+    });
+  }
+
+  if (enforceMinLength && value.length < MIN_PASSWORD_LENGTH) {
+    throw new HttpException(422, {
+      errors: {
+        password: [`is too short (minimum is ${MIN_PASSWORD_LENGTH} characters)`],
+      },
+    });
+  }
+
+  return value;
 };
 
 const readOptionalNullableString = (
@@ -35,13 +90,27 @@ const readOptionalNullableString = (
   }
 
   if (typeof value === 'string') {
-    return value;
+    return value.trim() === '' ? null : value;
   }
 
   throw new HttpException(422, { errors: { [field]: ['must be a string'] } });
 };
 
-const mapUserUniqueError = (error: unknown): never => {
+const mapUserResponse = (user: {
+  id: number;
+  email: string;
+  username: string;
+  bio: string | null;
+  image: string | null;
+}): RegisteredUser => ({
+  email: user.email,
+  username: user.username,
+  bio: user.bio,
+  image: user.image,
+  token: generateToken(user.id),
+});
+
+const mapUserUniqueError = (error: unknown, statusCode: number): never => {
   if (isPrismaError(error, 'P2002')) {
     const target = error.meta?.target;
     const targets = Array.isArray(target)
@@ -61,7 +130,7 @@ const mapUserUniqueError = (error: unknown): never => {
       errors.body = ['has already been taken'];
     }
 
-    throw new HttpException(422, { errors });
+    throw new HttpException(statusCode, { errors });
   }
 
   throw error;
@@ -71,6 +140,7 @@ const checkUserUniqueness = async ({
   email,
   username,
   excludeUserId,
+  statusCode,
 }: CheckUserUniquenessParams) => {
   const existingUserByEmail = email
     ? await prisma.user.findUnique({
@@ -92,7 +162,7 @@ const checkUserUniqueness = async ({
     existingUserByUsername && existingUserByUsername.id !== excludeUserId;
 
   if (emailTaken || usernameTaken) {
-    throw new HttpException(422, {
+    throw new HttpException(statusCode, {
       errors: {
         ...(emailTaken ? { email: ['has already been taken'] } : {}),
         ...(usernameTaken ? { username: ['has already been taken'] } : {}),
@@ -108,17 +178,15 @@ export const createUser = async (
     throw new HttpException(422, { errors: { user: ["can't be blank"] } });
   }
 
-  const email = readRequiredTrimmedString(input.email, 'email');
+  const email = readRequiredEmail(input.email, 'email');
   const username = readRequiredTrimmedString(input.username, 'username');
-  const password = readRequiredTrimmedString(input.password, 'password');
+  const password = readRequiredPassword(input.password, {
+    enforceMinLength: true,
+  });
   const bio = readOptionalNullableString(input.bio, 'bio');
-  const explicitImage = readOptionalNullableString(input.image, 'image');
-  const image =
-    explicitImage !== undefined
-      ? explicitImage
-      : `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(username)}`;
+  const image = readOptionalNullableString(input.image, 'image') ?? null;
 
-  await checkUserUniqueness({ email, username });
+  await checkUserUniqueness({ email, username, statusCode: 409 });
 
   const hashedPassword = await bcrypt.hash(password, 10);
 
@@ -140,22 +208,21 @@ export const createUser = async (
       },
     });
 
-    return {
-      ...user,
-      token: generateToken(user.id),
-    };
+    return mapUserResponse(user);
   } catch (error) {
-    throw mapUserUniqueError(error);
+    throw mapUserUniqueError(error, 409);
   }
 };
 
-export const login = async (userPayload: LoginInput) => {
+export const login = async (userPayload: LoginInput): Promise<RegisteredUser> => {
   if (!isRecord(userPayload)) {
     throw new HttpException(422, { errors: { user: ["can't be blank"] } });
   }
 
-  const email = readRequiredTrimmedString(userPayload.email, 'email');
-  const password = readRequiredTrimmedString(userPayload.password, 'password');
+  const email = readRequiredEmail(userPayload.email, 'email');
+  const password = readRequiredPassword(userPayload.password, {
+    enforceMinLength: false,
+  });
 
   const user = await prisma.user.findUnique({
     where: {
@@ -175,24 +242,18 @@ export const login = async (userPayload: LoginInput) => {
     const match = await bcrypt.compare(password, user.password);
 
     if (match) {
-      return {
-        email: user.email,
-        username: user.username,
-        bio: user.bio,
-        image: user.image,
-        token: generateToken(user.id),
-      };
+      return mapUserResponse(user);
     }
   }
 
-  throw new HttpException(403, {
+  throw new HttpException(401, {
     errors: {
-      'email or password': ['is invalid'],
+      credentials: ['invalid'],
     },
   });
 };
 
-export const getCurrentUser = async (id: number) => {
+export const getCurrentUser = async (id: number): Promise<RegisteredUser> => {
   const user = await prisma.user.findUnique({
     where: {
       id,
@@ -208,24 +269,24 @@ export const getCurrentUser = async (id: number) => {
 
   if (!user) {
     throw new HttpException(401, {
-      errors: { body: ['missing authorization credentials'] },
+      errors: { token: ['is missing'] },
     });
   }
 
-  return {
-    ...user,
-    token: generateToken(user.id),
-  };
+  return mapUserResponse(user);
 };
 
-export const updateUser = async (userPayload: UpdateUserInput, id: number) => {
+export const updateUser = async (
+  userPayload: UpdateUserInput,
+  id: number
+): Promise<RegisteredUser> => {
   if (!isRecord(userPayload)) {
     throw new HttpException(422, { errors: { user: ["can't be blank"] } });
   }
 
   const email =
     userPayload.email !== undefined
-      ? readRequiredTrimmedString(userPayload.email, 'email')
+      ? readRequiredEmail(userPayload.email, 'email')
       : undefined;
   const username =
     userPayload.username !== undefined
@@ -233,7 +294,7 @@ export const updateUser = async (userPayload: UpdateUserInput, id: number) => {
       : undefined;
   const password =
     userPayload.password !== undefined
-      ? readRequiredTrimmedString(userPayload.password, 'password')
+      ? readRequiredPassword(userPayload.password, { enforceMinLength: true })
       : undefined;
   const image = readOptionalNullableString(userPayload.image, 'image');
   const bio = readOptionalNullableString(userPayload.bio, 'bio');
@@ -244,6 +305,7 @@ export const updateUser = async (userPayload: UpdateUserInput, id: number) => {
     ...(email ? { email } : {}),
     ...(username ? { username } : {}),
     excludeUserId: id,
+    statusCode: 422,
   });
 
   try {
@@ -267,16 +329,13 @@ export const updateUser = async (userPayload: UpdateUserInput, id: number) => {
       },
     });
 
-    return {
-      ...user,
-      token: generateToken(user.id),
-    };
+    return mapUserResponse(user);
   } catch (error) {
     if (isPrismaError(error, 'P2025')) {
       throw new HttpException(401, {
-        errors: { body: ['missing authorization credentials'] },
+        errors: { token: ['is missing'] },
       });
     }
-    throw mapUserUniqueError(error);
+    throw mapUserUniqueError(error, 422);
   }
 };

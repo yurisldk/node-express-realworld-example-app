@@ -50,3 +50,103 @@ jobs:
 
       - name: Build application
         run: yarn build
+
+  api-conformance:
+    name: API Conformance (Hurl + E2E)
+    needs: build
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: myuser
+          POSTGRES_PASSWORD: mypassword
+          POSTGRES_DB: mydb
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U myuser -d mydb"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+
+    env:
+      DATABASE_URL: postgresql://myuser:mypassword@localhost:5432/mydb
+      JWT_SECRET: ci-test-secret
+      NODE_ENV: test
+      PORT: '30400'
+      AUTO_SEED: 'true'
+      TEST_UTILS_TOKEN: ci-test-utils-token
+      RATE_LIMIT_MAX: '1000'
+      MIN_REQUEST_DELAY_MS: '0'
+      MAX_REQUEST_DELAY_MS: '0'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Checkout official RealWorld Hurl suite
+        uses: actions/checkout@v4
+        with:
+          repository: realworld-apps/realworld
+          ref: 4248dbe042138a357578c15a655a38c12abba353
+          sparse-checkout: specs/api/hurl
+          path: .realworld-spec
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: yarn
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile --ignore-scripts
+
+      - name: Generate Prisma client and build
+        run: yarn prisma generate && yarn build
+
+      - name: Apply database migrations
+        run: yarn db:migrate
+
+      - name: Start API server
+        shell: bash
+        run: |
+          node dist/api/main.js > api.log 2>&1 &
+          echo $! > api.pid
+          for _ in $(seq 1 30); do
+            if curl -sf http://localhost:30400/ > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat api.log
+          exit 1
+
+      - name: Run official RealWorld Hurl API suite
+        shell: bash
+        run: |
+          mapfile -t hurl_files < <(find .realworld-spec/specs/api/hurl -maxdepth 1 -name '*.hurl' -printf '/hurl/%f\n' | sort)
+          docker run --rm --network host \
+            -v "$GITHUB_WORKSPACE/.realworld-spec/specs/api/hurl:/hurl:ro" \
+            ghcr.io/orange-opensource/hurl:8.1.0 \
+            --test \
+            --jobs 1 \
+            --variable host=http://localhost:30400 \
+            --variable "uid=ci${GITHUB_RUN_ID}" \
+            "${hurl_files[@]}"
+
+      - name: Run API E2E tests
+        run: yarn test:e2e
+
+      - name: Stop API server
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f api.pid ]]; then
+            kill "$(cat api.pid)" 2>/dev/null || true
+          fi
+          if [[ "${{ job.status }}" == "failure" && -f api.log ]]; then
+            cat api.log
+          fi

@@ -34,7 +34,7 @@ export const errorHandler = (
   if (err.name === 'UnauthorizedError') {
     res.status(401).json({
       errors: {
-        body: ['missing authorization credentials'],
+        token: ['is missing'],
       },
     });
     return;

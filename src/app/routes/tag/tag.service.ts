@@ -21,7 +21,6 @@ const getTags = async (): Promise<string[]> => {
         name: 'asc',
       },
     ],
-    take: 10,
   });
 
   return tags.map((tag: Tag) => tag.name);
